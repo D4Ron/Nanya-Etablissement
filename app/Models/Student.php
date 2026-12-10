@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** A pupil or student. The matricule is issued automatically and never changes. */
 class Student extends Model
 {
-    use BelongsToEstablishment, SoftDeletes;
+    use BelongsToEstablishment, \Illuminate\Notifications\Notifiable, SoftDeletes;
 
     protected $guarded = ['id', 'establishment_id', 'matricule'];
 
@@ -50,6 +50,22 @@ class Student extends Model
     protected function age(): Attribute
     {
         return Attribute::get(fn () => $this->birth_date?->age);
+    }
+
+    public function routeNotificationForSms(): ?string
+    {
+        return $this->phone;
+    }
+
+    /** University students are adults: the school writes to them, not to their parents. */
+    public function isUniversityStudent(): bool
+    {
+        return $this->enrolments()->withoutGlobalScopes()
+            ->whereIn('school_class_id', SchoolClass::withoutGlobalScopes()->select('school_classes.id')
+                ->join('levels', 'levels.id', '=', 'school_classes.level_id')
+                ->join('cycles', 'cycles.id', '=', 'levels.cycle_id')
+                ->where('cycles.type', \App\Enums\CycleType::University->value))
+            ->exists();
     }
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }

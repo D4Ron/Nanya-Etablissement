@@ -45,6 +45,24 @@ class AdmissionApplication extends Model
         return Attribute::get(fn () => trim("{$this->first_name} {$this->last_name}"));
     }
 
+    public function documents(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(RequiredDocument::class)->withTimestamps();
+    }
+
+    /** Documents asked for at this level. */
+    public function requiredDocuments(): \Illuminate\Support\Collection
+    {
+        return RequiredDocument::where('establishment_id', $this->establishment_id)
+            ->where(fn ($query) => $query->whereNull('cycle_id')->orWhere('cycle_id', $this->level?->cycle_id))
+            ->orderBy('name')->get();
+    }
+
+    public function missingDocuments(): \Illuminate\Support\Collection
+    {
+        return $this->requiredDocuments()->where('is_mandatory', true)->whereNotIn('id', $this->documents()->pluck('required_documents.id'))->values();
+    }
+
     public function academicYear(): BelongsTo { return $this->belongsTo(AcademicYear::class); }
     public function level(): BelongsTo { return $this->belongsTo(Level::class); }
     public function student(): BelongsTo { return $this->belongsTo(Student::class); }

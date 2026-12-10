@@ -24,27 +24,36 @@ class AdmissionService
             throw ValidationException::withMessages(['school_class_id' => 'La classe doit être du niveau et de l’année demandés.']);
         }
 
+        if (($missing = $application->missingDocuments())->isNotEmpty()) {
+            throw ValidationException::withMessages(['documents' => 'Dossier incomplet : '.$missing->pluck('name')->implode(', ').'.']);
+        }
+
         return DB::transaction(function () use ($application, $class): Student {
             $student = Student::create([
                 'first_name' => $application->first_name,
                 'last_name' => $application->last_name,
                 'gender' => $application->gender,
                 'birth_date' => $application->birth_date,
+                'phone' => $application->phone,
+                'email' => $application->email,
             ]);
 
-            // Reuse the guardian if the family already has a child here (same phone).
-            [$first, $last] = $this->splitName($application->guardian_name);
-            $guardian = Guardian::firstOrCreate(
-                ['phone' => $application->guardian_phone],
-                ['first_name' => $first, 'last_name' => $last ?: $application->last_name, 'email' => $application->guardian_email],
-            );
+            // At university there may be no guardian. Otherwise,
+            // reuse the guardian if the family already has a child here (same phone).
+            if (filled($application->guardian_phone)) {
+                [$first, $last] = $this->splitName($application->guardian_name);
+                $guardian = Guardian::firstOrCreate(
+                    ['phone' => $application->guardian_phone],
+                    ['first_name' => $first, 'last_name' => $last ?: $application->last_name, 'email' => $application->guardian_email],
+                );
 
-            $student->guardians()->attach($guardian->id, [
-                'relationship' => $application->guardian_relationship,
-                'is_primary_contact' => true,
-                'is_payer' => true,
-                'can_pick_up' => true,
-            ]);
+                $student->guardians()->attach($guardian->id, [
+                    'relationship' => $application->guardian_relationship,
+                    'is_primary_contact' => true,
+                    'is_payer' => true,
+                    'can_pick_up' => true,
+                ]);
+            }
 
             Enrolment::create(['student_id' => $student->id, 'school_class_id' => $class->id]);
 

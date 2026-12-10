@@ -9,6 +9,10 @@ use App\Models\AcademicYear;
 use App\Models\Level;
 use App\Models\SchoolClass;
 use BackedEnum;
+use App\Filament\Resources\SchoolClasses\RelationManagers\AssignmentsRelationManager;
+use App\Filament\Shared\ClassActions;
+use App\Filament\Shared\RollCallAction;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -48,6 +52,10 @@ class SchoolClassResource extends Resource
                         ->toArray())
                     ->searchable()
                     ->required(),
+                Select::make('programme_id')->label('Filière')->searchable()
+                    ->visible(fn () => \Filament\Facades\Filament::getTenant()->isUniversity())
+                    ->options(fn () => \App\Models\Programme::with('department.faculty')->get()
+                        ->groupBy(fn ($p) => $p->department->faculty->name)->map(fn ($g) => $g->pluck('name', 'id'))->toArray()),
                 TextInput::make('name')->label('Nom de la classe')->placeholder('3ème A')->required(),
                 TextInput::make('capacity')->label('Capacité')->numeric()->minValue(1),
                 Select::make('campus_id')->label('Campus')->relationship('campus', 'name')->required()->live()->preload(),
@@ -80,7 +88,16 @@ class SchoolClassResource extends Resource
                 SelectFilter::make('cycle')->label('Cycle')
                     ->relationship('level.cycle', 'name'),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([
+                RollCallAction::make(fn (SchoolClass $record) => $record)
+                    ->authorize(fn () => auth()->user()->can('create', \App\Models\AttendanceRecord::class)),
+                ActionGroup::make([ClassActions::reportCards(), ClassActions::decisions(), EditAction::make()]),
+            ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [AssignmentsRelationManager::class];
     }
 
     public static function getPages(): array

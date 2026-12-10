@@ -31,6 +31,7 @@ class BillingService
             ->where('academic_year_id', $enrolment->academic_year_id)
             ->where('is_mandatory', true)
             ->where(fn ($query) => $query->whereNull('level_id')->orWhere('level_id', $enrolment->schoolClass->level_id))
+            ->where(fn ($query) => $query->whereNull('programme_id')->orWhere('programme_id', $enrolment->schoolClass->programme_id))
             ->orderBy('due_on')
             ->get();
 

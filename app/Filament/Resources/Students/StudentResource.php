@@ -69,6 +69,8 @@ class StudentResource extends Resource
                 TextInput::make('first_name')->label('Prénoms')->required()->maxLength(120),
                 Select::make('gender')->label('Sexe')->options(Gender::class)->required(),
                 DatePicker::make('birth_date')->label('Date de naissance')->maxDate(now())->displayFormat('d/m/Y'),
+                TextInput::make('phone')->label('Téléphone de l’étudiant')->tel(),
+                TextInput::make('email')->label('E-mail de l’étudiant')->email(),
                 TextInput::make('birth_place')->label('Lieu de naissance'),
                 TextInput::make('nationality')->label('Nationalité (code pays)')->placeholder('TG')->length(2),
             ]),
@@ -151,6 +153,7 @@ class StudentResource extends Resource
             GuardiansRelationManager::class,
             EnrolmentsRelationManager::class,
             AuthorizedPickupsRelationManager::class,
+            \App\Filament\Resources\Students\RelationManagers\SkillRecordsRelationManager::class,
         ];
     }
 

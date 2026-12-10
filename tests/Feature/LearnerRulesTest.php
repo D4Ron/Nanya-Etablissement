@@ -21,11 +21,12 @@ class LearnerRulesTest extends SchoolTestCase
     {
         $this->enter('tokoin');
         $yy = now()->format('y');
-        $this->assertSame("NY-{$yy}-00009", $this->newStudent()->matricule);
-        $this->assertSame("NY-{$yy}-00010", $this->newStudent()->matricule);
+        $next = fn () => sprintf('%05d', Student::withTrashed()->count() + 1);
+        $this->assertSame("NY-{$yy}-".$next(), $this->newStudent()->matricule);
+        $this->assertSame("NY-{$yy}-".$next(), $this->newStudent()->matricule);
 
         $this->enter('bujumbura');
-        $this->assertSame("NB-{$yy}-00003", $this->newStudent()->matricule);
+        $this->assertSame("NB-{$yy}-".$next(), $this->newStudent()->matricule);
     }
 
     public function test_matricule_cannot_be_changed(): void

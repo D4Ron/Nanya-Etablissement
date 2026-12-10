@@ -35,7 +35,8 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->brandName('Nanya Établissement')
             ->brandLogo(asset('brand/nece-on-light.png'))
-            ->darkModeBrandLogo(asset('brand/nece-on-dark.png'))
+            ->darkMode(false)
+            ->defaultAvatarProvider(\App\Support\Filament\InitialsAvatar::class)
             ->brandLogoHeight('2.25rem')
             ->favicon(asset('favicon.png'))
             ->font('Instrument Sans')
@@ -47,6 +48,9 @@ class AdminPanelProvider extends PanelProvider
             ->searchableTenantMenu()
             ->navigationGroups([
                 NavigationGroup::make('Apprenants'),
+                NavigationGroup::make('Vie scolaire'),
+                NavigationGroup::make('Pédagogie'),
+                NavigationGroup::make('Finances'),
                 NavigationGroup::make('Administration'),
             ])
             ->sidebarCollapsibleOnDesktop()

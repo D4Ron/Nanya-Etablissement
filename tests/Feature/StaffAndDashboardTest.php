@@ -30,6 +30,7 @@ class StaffAndDashboardTest extends SchoolTestCase
         $this->signIn('direction@nanya.test', 'tokoin');
 
         Livewire::test(ListStaff::class)
+            ->set('tableRecordsPerPage', 'all')
             ->assertCanSeeTableRecords([$this->user('secretariat@nanya.test'), $this->user('comptabilite@nanya.test')])
             ->assertCanNotSeeTableRecords([$this->user('direction.bujumbura@nanya.test'), $this->user('admin@nanya.test')]);
     }

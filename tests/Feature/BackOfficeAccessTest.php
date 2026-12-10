@@ -30,7 +30,10 @@ class BackOfficeAccessTest extends SchoolTestCase
     {
         $this->actingAs($this->user('direction@nanya.test'));
 
-        foreach (['', '/campuses', '/academic-years', '/cycles', '/rooms', '/school-classes', '/students', '/students/create', '/guardians'] as $path) {
+        foreach (['', '/campuses', '/academic-years', '/cycles', '/rooms', '/school-classes', '/students', '/students/create', '/guardians',
+            '/matieres', '/matieres/create', '/enseignants', '/enseignants/create', '/creneaux', '/creneaux/create', '/emplois-du-temps',
+            '/cahier-de-texte', '/cahier-de-texte/create', '/evaluations', '/evaluations/create', '/decisions', '/presences',
+            '/admissions', '/admissions/create', '/frais', '/frais/create', '/factures', '/journal'] as $path) {
             $this->get("/admin/tokoin{$path}")->assertOk();
         }
 
@@ -65,6 +68,7 @@ class BackOfficeAccessTest extends SchoolTestCase
         $this->enter('tokoin');
 
         Livewire::test(ListStudents::class)
+            ->set('tableRecordsPerPage', 'all')
             ->assertCanSeeTableRecords($mine)
             ->assertCanNotSeeTableRecords($theirs);
     }

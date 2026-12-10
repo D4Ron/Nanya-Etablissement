@@ -9,8 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Runs against the demo seed: "tokoin" (school, prefix NY, 8 students)
- * and "bujumbura" (university, prefix NB, 2 students).
+ * Runs against the demo seed: "tokoin" (school, prefix NY, 79 students)
+ * and "bujumbura" (university, prefix NB, 16 students), plus modules C to F.
  */
 abstract class SchoolTestCase extends TestCase
 {

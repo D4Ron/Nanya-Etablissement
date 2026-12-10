@@ -66,7 +66,19 @@ class Establishment extends Model implements HasCurrentTenantLabel
     public function feeItems(): HasMany { return $this->hasMany(FeeItem::class); }
     public function invoices(): HasMany { return $this->hasMany(Invoice::class); }
     public function payments(): HasMany { return $this->hasMany(Payment::class); }
+    public function faculties(): HasMany { return $this->hasMany(Faculty::class); }
+    public function departments(): HasMany { return $this->hasMany(Department::class); }
+    public function programmes(): HasMany { return $this->hasMany(Programme::class); }
+    public function requiredDocuments(): HasMany { return $this->hasMany(RequiredDocument::class); }
+    public function bankSlips(): HasMany { return $this->hasMany(BankSlip::class); }
+    public function bankStatementLines(): HasMany { return $this->hasMany(BankStatementLine::class); }
+    public function lectureChecks(): HasMany { return $this->hasMany(LectureCheck::class); }
     public function auditLogs(): HasMany { return $this->hasMany(AuditLog::class); }
+
+    public function isUniversity(): bool
+    {
+        return Cycle::withoutGlobalScopes()->where('establishment_id', $this->id)->where('type', \App\Enums\CycleType::University)->exists();
+    }
 
     public function currentAcademicYear(): ?AcademicYear
     {

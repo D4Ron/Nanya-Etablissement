@@ -54,14 +54,39 @@ class User extends Authenticatable implements FilamentUser, HasTenants
         return $this->hasMany(Student::class)->withoutGlobalScopes();
     }
 
-    /** Back-office access: group super-admins, or staff of at least one establishment. */
+    /**
+     * Each panel has its own audience:
+     * admin = office staff (a teacher-only account goes to its own space),
+     * teacher = has a staff profile, parent = linked to a guardian, student = linked to a student.
+     */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_super_admin || $this->establishments()->exists();
+        return match ($panel->getId()) {
+            'admin' => $this->is_super_admin || $this->hasOfficeRole(),
+            'teacher' => $this->staffProfiles()->exists(),
+            'parent' => $this->guardianProfiles()->exists(),
+            'student' => $this->studentProfiles()->exists(),
+            default => false,
+        };
+    }
+
+    /** A role other than "teacher" in any establishment (roles are per establishment). */
+    public function hasOfficeRole(): bool
+    {
+        return \Illuminate\Support\Facades\DB::table(config('permission.table_names.model_has_roles'))
+            ->join(config('permission.table_names.roles'), 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.model_type', self::class)
+            ->where('model_has_roles.model_id', $this->getKey())
+            ->whereIn('roles.name', [\App\Support\Permissions\Access::DIRECTOR, \App\Support\Permissions\Access::SECRETARY, \App\Support\Permissions\Access::ACCOUNTANT, \App\Support\Permissions\Access::CASHIER])
+            ->exists();
     }
 
     public function getTenants(Panel $panel): array|Collection
     {
+        if ($panel->getId() === 'teacher') {
+            return Establishment::whereIn('id', $this->staffProfiles()->pluck('establishment_id'))->where('is_active', true)->orderBy('name')->get();
+        }
+
         return $this->is_super_admin
             ? Establishment::where('is_active', true)->orderBy('name')->get()
             : $this->establishments()->where('is_active', true)->orderBy('name')->get();
@@ -69,6 +94,10 @@ class User extends Authenticatable implements FilamentUser, HasTenants
 
     public function canAccessTenant(Model $tenant): bool
     {
+        if (\Filament\Facades\Filament::getCurrentPanel()?->getId() === 'teacher') {
+            return $this->staffProfiles()->where('establishment_id', $tenant->getKey())->exists();
+        }
+
         return $this->is_super_admin || $this->establishments()->whereKey($tenant->getKey())->exists();
     }
 }

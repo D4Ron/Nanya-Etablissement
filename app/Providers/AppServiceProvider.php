@@ -23,7 +23,8 @@ class AppServiceProvider extends ServiceProvider
         Models\Student::class, Models\Guardian::class, Models\Enrolment::class, Models\AdmissionApplication::class,
         Models\Grade::class, Models\Assessment::class, Models\AttendanceRecord::class, Models\YearDecision::class,
         Models\Invoice::class, Models\Payment::class, Models\FeeItem::class, Models\TimetableSlot::class,
-        Models\TeachingAssignment::class, Models\StaffProfile::class,
+        Models\TeachingAssignment::class, Models\StaffProfile::class, Models\BankSlip::class,
+        Models\BankStatementLine::class, Models\LectureCheck::class,
     ];
 
     public function register(): void

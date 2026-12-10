@@ -27,11 +27,13 @@ class SchoolClass extends Model
             'level_id' => Level::class,
             'campus_id' => Campus::class,
             'room_id' => Room::class,
+            'programme_id' => Programme::class,
         ];
     }
 
     public function academicYear(): BelongsTo { return $this->belongsTo(AcademicYear::class); }
     public function level(): BelongsTo { return $this->belongsTo(Level::class); }
+    public function programme(): BelongsTo { return $this->belongsTo(Programme::class); }
     public function campus(): BelongsTo { return $this->belongsTo(Campus::class); }
     public function room(): BelongsTo { return $this->belongsTo(Room::class); }
     public function enrolments(): HasMany { return $this->hasMany(Enrolment::class); }

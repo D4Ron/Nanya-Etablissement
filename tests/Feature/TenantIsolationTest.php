@@ -14,11 +14,11 @@ class TenantIsolationTest extends SchoolTestCase
     public function test_queries_only_see_the_current_establishment(): void
     {
         $this->enter('tokoin');
-        $this->assertSame(8, Student::count());
+        $this->assertSame(79, Student::count());
         $this->assertTrue(Student::pluck('matricule')->every(fn ($m) => str_starts_with($m, 'NY-')));
 
         $this->enter('bujumbura');
-        $this->assertSame(2, Student::count());
+        $this->assertSame(16, Student::count());
         $this->assertSame(['L3 Droit privé', 'M1 Économie'], SchoolClass::orderBy('name')->pluck('name')->all());
     }
 

@@ -1,0 +1,83 @@
+# Local stack: the app, PostgreSQL 16 and Mailpit (catches every e-mail).
+#   cp .env.example .env && php artisan key:generate --show --no-ansi   -> put the key in APP_KEY below or in .env
+#   docker compose up -d --build
+#   docker compose exec app php artisan db:seed --force       -> demo data (optional)
+# App: http://localhost:8080   Mail: http://localhost:8025
+
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      APP_NAME: "Nanya Établissement"
+      APP_KEY: ${APP_KEY:?Set APP_KEY (php artisan key:generate --show --no-ansi)}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_LOCALE: fr
+      APP_FALLBACK_LOCALE: fr
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: nanya
+      DB_USERNAME: nanya
+      DB_PASSWORD: ${DB_PASSWORD:-nanya}
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_FROM_ADDRESS: no-reply@nanya.test
+    volumes:
+      - storage:/var/www/html/storage/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nanya
+      POSTGRES_USER: nanya
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-nanya}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nanya -d nanya"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # A compressed dump every 24 hours in ./backups, kept 14 days.
+  # Copy that folder off the premises: a backup on the same machine does not survive a fire.
+  backup:
+    image: postgres:16-alpine
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:-nanya}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      app:                       # its start-up runs the migrations
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/nanya-$$(date +%Y%m%d-%H%M).dump
+          if pg_dump -h db -U nanya -d nanya -Fc -f "$$f.part"; then
+            mv "$$f.part" "$$f"; echo "backup ok: $$f"
+            find /backups -name 'nanya-*.dump' -mtime +14 -delete
+          else
+            rm -f "$$f.part"; echo "BACKUP FAILED" >&2
+          fi
+          sleep 86400
+        done
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"
+
+volumes:
+  pgdata:
+  storage:

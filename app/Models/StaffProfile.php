@@ -22,6 +22,8 @@ class StaffProfile extends Model
         return ['position' => StaffPosition::class, 'hired_on' => 'date'];
     }
 
+    public const CONTRACTS = ['full_time' => 'Temps plein', 'part_time' => 'Temps partiel'];
+
     protected function name(): Attribute
     {
         return Attribute::get(fn () => $this->user?->name);

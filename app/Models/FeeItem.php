@@ -20,9 +20,10 @@ class FeeItem extends Model
 
     protected function establishmentReferences(): array
     {
-        return ['academic_year_id' => AcademicYear::class, 'level_id' => Level::class];
+        return ['academic_year_id' => AcademicYear::class, 'level_id' => Level::class, 'programme_id' => Programme::class];
     }
 
     public function academicYear(): BelongsTo { return $this->belongsTo(AcademicYear::class); }
+    public function programme(): BelongsTo { return $this->belongsTo(Programme::class); }
     public function level(): BelongsTo { return $this->belongsTo(Level::class); }
 }

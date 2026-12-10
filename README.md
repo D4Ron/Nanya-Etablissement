@@ -1,59 +1,131 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Nanya Établissement
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+School management for the Nanya group (NECE): preschool to university, several
+establishments, several countries. Laravel 12 + Filament 5, French interface.
 
-## About Laravel
+| Space | URL | For |
+|---|---|---|
+| Administration | `/admin/{establishment}` | direction, secretariat, accounting |
+| Enseignants | `/enseignant/{establishment}` | teachers: roll call, grades, lesson log, timetable |
+| Parents | `/parent` | families: one page per child (grades, absences, homework, payments) |
+| Élèves | `/eleve` | pupils and students: day, homework, grades |
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Each space is styled for its audience: dense for teachers, large and calm type for
+parents, rounder and livelier for pupils.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## What is in it
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**A. Organisation.** Group → establishments (each with a country: currency, phone
+prefix, timezone) → campuses and rooms. Every record belongs to one establishment;
+a global scope and a save guard make cross-establishment reads and writes impossible
+(`app/Models/Concerns/BelongsToEstablishment.php`, `app/Support/Tenancy`).
 
-## Learning Laravel
+**B. Pupils.** Records with automatic matricule (`NY-26-00042`), guardians shared
+between siblings, authorised pick-up people, enrolment history, CSV export,
+school certificate (PDF).
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+**C. Staff.** Accounts and roles per establishment (director, secretary,
+accountant, cashier, teacher), teacher profiles with subjects and teaching load.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+**D. Teaching.** Subjects and curriculum per level (coefficients, or LMD credits),
+who teaches what, weekly timetable with clash detection (class, teacher, room),
+lesson log and homework, roll call with immediate SMS to the family, assessments and
+grade entry, publication to families, report cards (PDF) with weighted averages and
+rank, end-of-year decisions, preschool skills follow-up.
 
-## Laravel Sponsors
+**E. Finance.** Fee schedule per year and level, one invoice per enrolment,
+instalments with due dates, payments (cash, Mobile Money, transfer, cheque) with
+numbered receipts (PDF) and SMS, overdue tracking, collection dashboard.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+**F. Admissions and audit.** Applications from submission to enrolment (the
+accepted file becomes a pupil, re-using the guardian of an existing sibling), and a
+read-only log of every change.
 
-### Premium Partners
+**G. University.** Faculties, departments and programmes; fees per programme with
+instalments and the decision that fixed them; lecturers full-time or part-time; the
+day's courses with lecturer presence; document checklist that must be complete before
+enrolment. Adult students are contacted directly, not through their parents.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+**H. Bank slips.** A slip brought by a student is only a claim. Accounting imports the
+bank statement (CSV, see `docs/exemples/releve-bancaire.csv`) and only slips found there
+with the same bank, reference and amount become payments; the rest are flagged. The
+cashier role records slips but cannot confirm them. A monthly report lists what is
+still unexplained.
 
-## Contributing
+## Run it locally
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Requirements: PHP 8.3 with `intl`, `gd`, `pdo_sqlite`; Composer.
 
-## Code of Conduct
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed       # demo data, about 30 s
+php artisan serve
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Open http://127.0.0.1:8000 and pick a space.
 
-## Security Vulnerabilities
+### Demo accounts (password `password`)
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Account | Sees |
+|---|---|
+| `admin@nanya.test` | every establishment (group super-admin) |
+| `direction@nanya.test` | Tokoin, everything |
+| `secretariat@nanya.test` | Tokoin, pupils, attendance, admissions |
+| `comptabilite@nanya.test` | Tokoin, finance |
+| `direction.bujumbura@nanya.test` | Bujumbura (university) |
+| `comptabilite.bujumbura@nanya.test` | Bujumbura, finance and bank statements |
+| `caisse.bujumbura@nanya.test` | Bujumbura, cashier |
+| `k.amouzou@nanya.test` | teacher space, maths in four classes |
+| `parent@nanya.test` | parent space, two children (3ème A and CE1 A) |
+| `eleve@nanya.test` | pupil space, 3ème A |
+| `etudiant@nanya.test` | student space, L3 Droit privé |
 
-## License
+The demo is fictitious. The date it is tuned for is December 2026 (end of the first term).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Run it with Docker (PostgreSQL)
+
+```bash
+export APP_KEY=$(php artisan key:generate --show --no-ansi)   # or put APP_KEY in .env
+docker compose up -d --build
+docker compose exec app php artisan db:seed --force  # optional demo data
+```
+
+App on http://localhost:8080, caught e-mails on http://localhost:8025 (Mailpit).
+The image runs migrations on start. A database dump is written to `./backups` every
+24 hours and kept 14 days: copy that folder off the premises. To restore one:
+`docker compose exec backup pg_restore -h db -U nanya -d nanya --clean --if-exists /backups/<file>`.
+
+## Tests
+
+```bash
+php artisan test
+```
+
+They run on the demo seed and cover tenant isolation, permissions per role and
+establishment, every back-office page, timetable clashes, averages and ranks,
+publication rules, absence SMS, admissions, payments, audit log, PDFs and portal
+isolation (a parent can never load another family's child).
+
+## Where things are
+
+| | |
+|---|---|
+| Back-office screens | `app/Filament/Resources`, `app/Filament/Pages`, `app/Filament/Widgets` |
+| Teacher / parent / pupil spaces | `app/Filament/{Teacher,Parent,Student}`, `resources/views/portal` |
+| Business rules | `app/Services` (grading, billing, admissions, documents, messaging) |
+| Roles and permissions | `app/Support/Permissions/Access.php`, `app/Policies` |
+| PDFs | `resources/views/pdf` (dompdf) |
+| Demo data | `database/seeders` |
+
+## Still to plug in
+
+- **SMS.** Messages go through `App\Services\Messaging\SmsGateway`; the bound
+  implementation only logs them. Add a provider class and bind it in
+  `AppServiceProvider`.
+- **Mobile Money.** Payments are recorded by staff with the transaction id. Live
+  collection goes behind `App\Services\Billing\MobileMoney\MobileMoneyProvider`.
+- **Accounts for families.** Parent and pupil accounts are created by staff and
+  linked to the guardian or pupil record (`user_id`).

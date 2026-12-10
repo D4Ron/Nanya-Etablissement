@@ -65,7 +65,7 @@ class GuardianResource extends Resource
                 TextColumn::make('email')->label('E-mail')->placeholder('—')->toggleable(),
                 TextColumn::make('students_count')->counts('students')->label('Enfants')->alignEnd(),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([\App\Filament\Shared\PortalAccessAction::make('parent'), EditAction::make()]);
     }
 
     public static function getRelations(): array

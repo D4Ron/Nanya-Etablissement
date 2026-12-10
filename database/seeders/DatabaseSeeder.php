@@ -52,6 +52,8 @@ class DatabaseSeeder extends Seeder
         $this->staff($tokoin, 'Mawuena Amouzou', 'comptabilite@nanya.test', Access::ACCOUNTANT);
         $this->staff($tokoin, 'Kokou Amouzou', 'k.amouzou@nanya.test', Access::TEACHER);
         $this->staff($bujumbura, 'Jean-Paul Bizimana', 'direction.bujumbura@nanya.test', Access::DIRECTOR);
+
+        $this->call(SchoolLifeSeeder::class);
     }
 
     private function staff(Establishment $e, string $name, string $email, string $role): void
