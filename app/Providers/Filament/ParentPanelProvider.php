@@ -26,7 +26,9 @@ class ParentPanelProvider extends PanelProvider
         return $panel
             ->id('parent')
             ->path('parent')
-            ->login()
+            ->login(\App\Filament\Auth\Login::class)
+            ->passwordReset()
+            ->profile(isSimple: false)
             ->brandName('Nanya — Espace parents')
             ->brandLogo(asset('brand/nece-on-light.png'))
             ->darkMode(false)

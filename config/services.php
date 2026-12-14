@@ -35,4 +35,31 @@ return [
         ],
     ],
 
+    // Text messages: log (development), http (any aggregator with an HTTP API) or twilio.
+    'sms' => [
+        'driver' => env('SMS_DRIVER', 'log'),
+        'sender' => env('SMS_SENDER', 'NANYA'),
+        'http' => [
+            'url' => env('SMS_HTTP_URL'),
+            'token' => env('SMS_HTTP_TOKEN'),
+            'format' => env('SMS_HTTP_FORMAT', 'json'),     // json or form
+            'fields' => env('SMS_HTTP_FIELDS', 'to:to,message:message,sender:sender'),
+            'id_path' => env('SMS_HTTP_ID_PATH'),
+            'plus' => env('SMS_HTTP_PLUS', true),            // keep the "+" in numbers
+        ],
+        'twilio' => [
+            'sid' => env('TWILIO_SID'),
+            'token' => env('TWILIO_TOKEN'),
+            'from' => env('TWILIO_FROM'),
+        ],
+    ],
+
+    // Online payment for families (FedaPay: T-Money and Moov Money in Togo).
+    'fedapay' => [
+        'secret_key' => env('FEDAPAY_SECRET_KEY'),
+        'webhook_secret' => env('FEDAPAY_WEBHOOK_SECRET'),
+        'environment' => env('FEDAPAY_ENVIRONMENT', 'sandbox'),   // sandbox or live
+        'currencies' => ['XOF'],
+    ],
+
 ];

@@ -26,7 +26,9 @@ class StudentPanelProvider extends PanelProvider
         return $panel
             ->id('student')
             ->path('eleve')
-            ->login()
+            ->login(\App\Filament\Auth\Login::class)
+            ->passwordReset()
+            ->profile(isSimple: false)
             ->brandName('Nanya — Espace élève')
             ->brandLogo(asset('brand/nece-on-light.png'))
             ->darkMode(false)

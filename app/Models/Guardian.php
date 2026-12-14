@@ -12,7 +12,9 @@ use Illuminate\Notifications\Notifiable;
 /** A parent or tutor. One guardian can follow several children. */
 class Guardian extends Model
 {
-    use BelongsToEstablishment, Notifiable;
+    use \App\Models\Concerns\NormalizesPhones, BelongsToEstablishment, Notifiable;
+
+    protected array $phoneAttributes = ['phone', 'phone_alt'];
 
     /** Text messages go to the guardian's phone, whether or not they have an account. */
     public function routeNotificationForSms(): ?string

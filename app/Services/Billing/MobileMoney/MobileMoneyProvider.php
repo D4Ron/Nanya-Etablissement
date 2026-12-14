@@ -2,19 +2,26 @@
 
 namespace App\Services\Billing\MobileMoney;
 
-use App\Models\Invoice;
+use App\Models\OnlinePayment;
 
 /**
- * Contract for an online payment provider (FedaPay, PayDunya, CinetPay in
- * Togo; Lumicash/EcoCash in Burundi). Not wired yet: it needs the company
- * KYC with the provider. Until then, Mobile Money payments are recorded by
- * the cashier with the transaction reference.
+ * An online payment provider. The family is sent to the provider's page;
+ * the payment is only booked once the provider's own API confirms it, never
+ * on what the browser or a callback claims.
  */
 interface MobileMoneyProvider
 {
-    /** Starts a payment and returns the URL or USSD instructions to show the parent. */
-    public function initiate(Invoice $invoice, float $amount, string $phone): string;
+    public function name(): string;
 
-    /** Confirms a provider callback; returns the transaction reference when it is genuine and paid. */
-    public function verify(array $callbackPayload): ?string;
+    /** Whether the provider can take payments in this currency (XOF, BIF…). */
+    public function supports(string $currencyCode): bool;
+
+    /** Creates the transaction at the provider; returns the URL to send the family to. Sets provider_reference. */
+    public function start(OnlinePayment $payment, string $returnUrl): string;
+
+    /** Asks the provider for the transaction's status: pending, approved, declined, canceled or failed. */
+    public function status(string $reference): string;
+
+    /** Checks a webhook's signature; returns the provider reference it is about, or null when not genuine. */
+    public function webhookReference(string $payload, array $headers): ?string;
 }

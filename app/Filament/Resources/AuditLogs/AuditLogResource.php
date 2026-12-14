@@ -28,7 +28,7 @@ class AuditLogResource extends Resource
     protected static ?string $pluralModelLabel = 'Journal d’activité';
     protected static bool $hasTitleCaseModelLabel = false;
 
-    public const EVENTS = ['created' => 'Création', 'updated' => 'Modification', 'deleted' => 'Suppression'];
+    public const EVENTS = ['created' => 'Création', 'updated' => 'Modification', 'deleted' => 'Suppression', 'anonymized' => 'Anonymisation'];
 
     public static function label(string $type): string
     {

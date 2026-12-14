@@ -114,4 +114,8 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    // Office staff (direction, secretariat, accounting, cashier) must set up
+    // two-step sign-in with an authenticator app. On in production.
+    'staff_mfa_required' => env('STAFF_MFA_REQUIRED', false),
+
 ];

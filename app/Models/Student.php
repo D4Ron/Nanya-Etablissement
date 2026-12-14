@@ -17,7 +17,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** A pupil or student. The matricule is issued automatically and never changes. */
 class Student extends Model
 {
-    use BelongsToEstablishment, \Illuminate\Notifications\Notifiable, SoftDeletes;
+    use \App\Models\Concerns\NormalizesPhones, BelongsToEstablishment, \Illuminate\Notifications\Notifiable, SoftDeletes;
+
+    protected array $phoneAttributes = ['phone'];
 
     protected $guarded = ['id', 'establishment_id', 'matricule'];
 

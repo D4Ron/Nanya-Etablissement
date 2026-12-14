@@ -4,6 +4,8 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasTenants;
 use Filament\Panel;
@@ -15,14 +17,16 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements FilamentUser, HasTenants
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasTenants
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use \App\Models\Concerns\NormalizesPhones, HasFactory, HasRoles, Notifiable;
+
+    protected array $phoneAttributes = ['phone'];
 
     protected $fillable = ['name', 'email', 'phone', 'password'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'];
 
     protected function casts(): array
     {
@@ -30,7 +34,32 @@ class User extends Authenticatable implements FilamentUser, HasTenants
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_super_admin' => 'boolean',
+            'app_authentication_secret' => 'encrypted',
+            'app_authentication_recovery_codes' => 'encrypted:array',
         ];
+    }
+
+    // Two-step sign-in with an authenticator app (staff).
+    public function getAppAuthenticationSecret(): ?string { return $this->app_authentication_secret; }
+
+    public function saveAppAuthenticationSecret(#[\SensitiveParameter] ?string $secret): void
+    {
+        $this->forceFill(['app_authentication_secret' => $secret])->save();
+    }
+
+    public function getAppAuthenticationHolderName(): string { return $this->email ?? $this->phone ?? $this->name; }
+
+    public function getAppAuthenticationRecoveryCodes(): ?array { return $this->app_authentication_recovery_codes; }
+
+    public function saveAppAuthenticationRecoveryCodes(#[\SensitiveParameter] ?array $codes): void
+    {
+        $this->forceFill(['app_authentication_recovery_codes' => $codes])->save();
+    }
+
+    /** Staff who must use two-step sign-in (config auth.staff_mfa_required). */
+    public function mustUseTwoStepLogin(): bool
+    {
+        return (bool) config('auth.staff_mfa_required') && ($this->is_super_admin || $this->hasOfficeRole());
     }
 
     public function establishments(): BelongsToMany

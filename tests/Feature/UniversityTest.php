@@ -179,7 +179,7 @@ class UniversityTest extends SchoolTestCase
         $student = app(AdmissionService::class)->enrol($application->fresh(), $class);
 
         $this->assertSame(AdmissionStatus::Enrolled, $application->fresh()->status);
-        $this->assertSame('+257 79 00 00 00', $student->phone);
+        $this->assertSame('+25779000000', $student->phone);
         $this->assertCount(0, $student->guardians);
     }
 

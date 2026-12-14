@@ -31,8 +31,18 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(TenantContext::class);
 
-        // Swap for the real SMS / WhatsApp provider once its account is validated.
-        $this->app->singleton(SmsGateway::class, LogSmsGateway::class);
+        // The provider is chosen in .env (SMS_DRIVER); see config/services.php.
+        $this->app->bind(\App\Services\Billing\MobileMoney\MobileMoneyProvider::class, fn () => new \App\Services\Billing\MobileMoney\FedaPayProvider(config('services.fedapay')));
+
+        $this->app->singleton(SmsGateway::class, function () {
+            $config = config('services.sms');
+
+            return match ($config['driver']) {
+                'http' => new \App\Services\Messaging\HttpSmsGateway($config['http'] + ['sender' => $config['sender']]),
+                'twilio' => new \App\Services\Messaging\TwilioSmsGateway($config['twilio']),
+                default => new LogSmsGateway,
+            };
+        });
     }
 
     public function boot(): void

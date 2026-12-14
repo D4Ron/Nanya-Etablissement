@@ -21,7 +21,7 @@ class Establishment extends Model implements HasCurrentTenantLabel
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'show_rank' => 'boolean'];
     }
 
     protected static function booted(): void
@@ -48,6 +48,8 @@ class Establishment extends Model implements HasCurrentTenantLabel
     public function rooms(): HasMany { return $this->hasMany(Room::class); }
     public function schoolClasses(): HasMany { return $this->hasMany(SchoolClass::class); }
     public function students(): HasMany { return $this->hasMany(Student::class); }
+    public function smsMessages(): HasMany { return $this->hasMany(SmsMessage::class); }
+    public function onlinePayments(): HasMany { return $this->hasMany(OnlinePayment::class); }
     public function guardians(): HasMany { return $this->hasMany(Guardian::class); }
     public function authorizedPickups(): HasMany { return $this->hasMany(AuthorizedPickup::class); }
     public function enrolments(): HasMany { return $this->hasMany(Enrolment::class); }

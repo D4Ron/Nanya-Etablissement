@@ -1,38 +1,100 @@
-# Local stack: the app, PostgreSQL 16 and Mailpit (catches every e-mail).
-#   cp .env.example .env && php artisan key:generate --show --no-ansi   -> put the key in APP_KEY below or in .env
+# Local stack: the app, a queue worker, the scheduler, PostgreSQL 16 and Mailpit (catches every e-mail).
+#   cp .env.example .env && php artisan key:generate --show --no-ansi   -> put the key in APP_KEY in .env
 #   docker compose up -d --build
 #   docker compose exec app php artisan db:seed --force       -> demo data (optional)
 # App: http://localhost:8080   Mail: http://localhost:8025
+# Production: see docs/DEPLOYMENT.md (adds HTTPS and off-site backups with docker-compose.prod.yml).
+
+x-app-env: &app-env
+  APP_NAME: "Nanya Établissement"
+  APP_KEY: ${APP_KEY:?Set APP_KEY (php artisan key:generate --show --no-ansi)}
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  APP_LOCALE: fr
+  APP_FALLBACK_LOCALE: fr
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_DATABASE: nanya
+  DB_USERNAME: nanya
+  DB_PASSWORD: ${DB_PASSWORD:-nanya}
+  SESSION_DRIVER: database
+  CACHE_STORE: database
+  # SMS and e-mails leave through the queue: a slow provider never blocks the secretariat.
+  QUEUE_CONNECTION: database
+  MAIL_MAILER: ${MAIL_MAILER:-smtp}
+  MAIL_HOST: ${MAIL_HOST:-mailpit}
+  MAIL_PORT: ${MAIL_PORT:-1025}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_SCHEME: ${MAIL_SCHEME:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@nanya.test}
+  SMS_DRIVER: ${SMS_DRIVER:-log}
+  SMS_SENDER: ${SMS_SENDER:-NANYA}
+  SMS_HTTP_URL: ${SMS_HTTP_URL:-}
+  SMS_HTTP_TOKEN: ${SMS_HTTP_TOKEN:-}
+  SMS_HTTP_FORMAT: ${SMS_HTTP_FORMAT:-json}
+  SMS_HTTP_FIELDS: ${SMS_HTTP_FIELDS:-to:to,message:message,sender:sender}
+  SMS_HTTP_ID_PATH: ${SMS_HTTP_ID_PATH:-id}
+  SMS_HTTP_PLUS: ${SMS_HTTP_PLUS:-true}
+  TWILIO_SID: ${TWILIO_SID:-}
+  TWILIO_TOKEN: ${TWILIO_TOKEN:-}
+  TWILIO_FROM: ${TWILIO_FROM:-}
+  FEDAPAY_SECRET_KEY: ${FEDAPAY_SECRET_KEY:-}
+  FEDAPAY_WEBHOOK_SECRET: ${FEDAPAY_WEBHOOK_SECRET:-}
+  FEDAPAY_ENVIRONMENT: ${FEDAPAY_ENVIRONMENT:-sandbox}
+  STAFF_MFA_REQUIRED: ${STAFF_MFA_REQUIRED:-false}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1}
+  PRIVACY_CONTROLLER: ${PRIVACY_CONTROLLER:-Groupe Scolaire Nanya}
+  PRIVACY_CONTACT: ${PRIVACY_CONTACT:-la direction de l’établissement}
 
 services:
   app:
     build: .
+    image: nanya-etablissement
     ports:
       - "8080:8080"
-    environment:
-      APP_NAME: "Nanya Établissement"
-      APP_KEY: ${APP_KEY:?Set APP_KEY (php artisan key:generate --show --no-ansi)}
-      APP_URL: ${APP_URL:-http://localhost:8080}
-      APP_LOCALE: fr
-      APP_FALLBACK_LOCALE: fr
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: nanya
-      DB_USERNAME: nanya
-      DB_PASSWORD: ${DB_PASSWORD:-nanya}
-      SESSION_DRIVER: database
-      CACHE_STORE: database
-      QUEUE_CONNECTION: sync
-      MAIL_MAILER: smtp
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
-      MAIL_FROM_ADDRESS: no-reply@nanya.test
+    environment: *app-env
     volumes:
       - storage:/var/www/html/storage/app
     depends_on:
       db:
         condition: service_healthy
+
+  # Sends the queued SMS and e-mails, with retries.
+  queue:
+    image: nanya-etablissement
+    command: ["php", "/var/www/html/artisan", "queue:work", "--sleep=3", "--max-time=3600"]
+    environment:
+      <<: *app-env
+      AUTORUN_ENABLED: "false"
+    volumes:
+      - storage:/var/www/html/storage/app
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "healthcheck-queue"]
+      start_period: 10s
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Runs the scheduled tasks (pending online payments, clean-up).
+  scheduler:
+    image: nanya-etablissement
+    command: ["php", "/var/www/html/artisan", "schedule:work"]
+    environment:
+      <<: *app-env
+      AUTORUN_ENABLED: "false"
+    volumes:
+      - storage:/var/www/html/storage/app
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "healthcheck-schedule"]
+      start_period: 10s
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
 
   db:
     image: postgres:16-alpine
@@ -48,14 +110,15 @@ services:
       timeout: 3s
       retries: 20
 
-  # A compressed dump every 24 hours in ./backups, kept 14 days.
-  # Copy that folder off the premises: a backup on the same machine does not survive a fire.
+  # Every 24 hours: a compressed database dump and an archive of the uploaded files
+  # in ./backups, kept 14 days. docker-compose.prod.yml copies them off the premises.
   backup:
     image: postgres:16-alpine
     environment:
       PGPASSWORD: ${DB_PASSWORD:-nanya}
     volumes:
       - ./backups:/backups
+      - storage:/storage:ro
     depends_on:
       app:                       # its start-up runs the migrations
         condition: service_healthy
@@ -63,13 +126,15 @@ services:
     command:
       - |
         while true; do
-          f=/backups/nanya-$$(date +%Y%m%d-%H%M).dump
+          stamp=$$(date +%Y%m%d-%H%M)
+          f=/backups/nanya-$$stamp.dump
           if pg_dump -h db -U nanya -d nanya -Fc -f "$$f.part"; then
             mv "$$f.part" "$$f"; echo "backup ok: $$f"
-            find /backups -name 'nanya-*.dump' -mtime +14 -delete
           else
             rm -f "$$f.part"; echo "BACKUP FAILED" >&2
           fi
+          tar -czf "/backups/files-$$stamp.tar.gz.part" -C /storage . && mv "/backups/files-$$stamp.tar.gz.part" "/backups/files-$$stamp.tar.gz"
+          find /backups \( -name 'nanya-*.dump' -o -name 'files-*.tar.gz' \) -mtime +14 -delete
           sleep 86400
         done
 

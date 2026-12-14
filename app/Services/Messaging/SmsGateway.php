@@ -3,11 +3,15 @@
 namespace App\Services\Messaging;
 
 /**
- * Sends a text message. The real provider (a local SMS aggregator, or
- * WhatsApp Business) is plugged in here once its account is validated;
- * nothing else in the app knows which one it is.
+ * Sends a text message through the configured provider (config/services.php,
+ * "sms"). Nothing else in the app knows which provider it is.
  */
 interface SmsGateway
 {
-    public function send(string $to, string $message): void;
+    /**
+     * @return string|null the provider's message id, when it gives one
+     *
+     * @throws SmsFailed when the provider refuses the message
+     */
+    public function send(string $to, string $message): ?string;
 }

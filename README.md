@@ -85,6 +85,28 @@ Open http://127.0.0.1:8000 and pick a space.
 
 The demo is fictitious. The date it is tuned for is December 2026 (end of the first term).
 
+**I. Going live.**
+- **Lists from Excel.** Import pupils with their parents, or staff with their roles,
+  from an .xlsx or .csv file (Administration → Importer des listes). Every line is
+  checked before anything is saved, and siblings share one parent record.
+- **Real SMS.** Every message is recorded (Vie scolaire → SMS envoyés) and sent
+  through a queue with retries. The provider is chosen in `.env`: any HTTP gateway,
+  or Twilio. E-mail is plain Laravel mail configuration.
+- **Online payment.** Parents pay from their space through FedaPay (T-Money and
+  Moov Money, XOF). The payment is booked only once FedaPay itself confirms it, and
+  only once. Burundi stays at the cashier until a BIF provider is chosen.
+- **Family access by SMS.** Parents and university students create their own
+  account at `/acces-famille` with a code sent to the number on file, then sign in
+  with that phone number.
+- **Two-step sign-in.** Staff can set up an authenticator app; office staff are
+  required to when `STAFF_MFA_REQUIRED=true`. Password reset by e-mail.
+- **Report cards per country.** Each establishment chooses averages out of 20 with
+  coefficients, or points and percentages, and sets the rank and the ministry heading.
+- **Personal data.** A full export of what is held on a pupil, anonymisation once
+  they have left, and a public privacy page (`/confidentialite`).
+
+User guides per role, in French: `docs/guides`. Going to production: `docs/DEPLOYMENT.md`.
+
 ## Run it with Docker (PostgreSQL)
 
 ```bash
@@ -94,8 +116,10 @@ docker compose exec app php artisan db:seed --force  # optional demo data
 ```
 
 App on http://localhost:8080, caught e-mails on http://localhost:8025 (Mailpit).
-The image runs migrations on start. A database dump is written to `./backups` every
-24 hours and kept 14 days: copy that folder off the premises. To restore one:
+The image runs migrations on start. A queue worker sends SMS and e-mails, and a
+scheduler re-checks pending online payments. A database dump and an archive of the
+uploaded files are written to `./backups` every 24 hours and kept 14 days; in
+production they are also copied off the premises (`docker-compose.prod.yml`). To restore one:
 `docker compose exec backup pg_restore -h db -U nanya -d nanya --clean --if-exists /backups/<file>`.
 
 ## Tests
@@ -122,10 +146,14 @@ isolation (a parent can never load another family's child).
 
 ## Still to plug in
 
-- **SMS.** Messages go through `App\Services\Messaging\SmsGateway`; the bound
-  implementation only logs them. Add a provider class and bind it in
-  `AppServiceProvider`.
-- **Mobile Money.** Payments are recorded by staff with the transaction id. Live
-  collection goes behind `App\Services\Billing\MobileMoney\MobileMoneyProvider`.
-- **Accounts for families.** Parent and pupil accounts are created by staff and
-  linked to the guardian or pupil record (`user_id`).
+These need the school's own accounts and cannot be done from the code alone:
+
+- **An SMS provider account** (sender name "NANYA" registered), then `SMS_*` in `.env`.
+- **A FedaPay account** (sandbox first, then live after their verification), then
+  `FEDAPAY_*` in `.env` and the webhook URL declared at FedaPay.
+- **A Mobile Money / card provider for Burundi** (BIF): add a class behind
+  `App\Services\Billing\MobileMoney\MobileMoneyProvider`.
+- **An SMTP account** for e-mails, a domain name and a server, and an off-site
+  storage for backups. See `docs/DEPLOYMENT.md`.
+- **Report card templates**: the two layouts follow common practice in each country;
+  compare them with an official bulletin from each establishment before the first term.

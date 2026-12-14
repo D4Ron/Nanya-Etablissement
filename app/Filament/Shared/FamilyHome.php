@@ -66,9 +66,52 @@ abstract class FamilyHome extends Page
         ];
     }
 
+    /** The child's current invoice, when the family can pay it online. */
+    private function payableInvoice(): ?\App\Models\Invoice
+    {
+        $child = $this->child();
+        if ($this->audience() !== 'parent' || ! $child?->currentEnrolment) {
+            return null;
+        }
+
+        $invoice = app(TenantContext::class)->run($child->establishment, fn () => $child->currentEnrolment->invoice()->with('establishment.country', 'student')->first());
+
+        return $invoice && app(\App\Services\Billing\OnlinePayments::class)->availableFor($invoice) ? $invoice : null;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('payOnline')->label('Payer en ligne')->icon(Heroicon::OutlinedDevicePhoneMobile)
+                ->visible(fn () => $this->payableInvoice() !== null)
+                ->modalHeading(fn () => 'Payer la scolarité de '.$this->child()->first_name)
+                ->modalDescription('Vous serez dirigé vers la page sécurisée de paiement (T-Money, Moov Money). Le reçu arrive par SMS dès que le paiement est confirmé.')
+                ->fillForm(fn () => ['amount' => $this->payableInvoice()->balance, 'phone' => auth()->user()->phone])
+                ->schema(fn () => [
+                    \Filament\Forms\Components\TextInput::make('amount')->label('Montant')->numeric()->required()
+                        ->minValue(100)->maxValue($this->payableInvoice()?->balance)
+                        ->suffix($this->payableInvoice()?->establishment->country->currency_symbol),
+                    \Filament\Forms\Components\TextInput::make('phone')->label('Numéro Mobile Money')->tel(),
+                ])
+                ->modalSubmitActionLabel('Continuer vers le paiement')
+                ->action(function (array $data) {
+                    $invoice = $this->payableInvoice();
+                    abort_unless($invoice, 403);
+
+                    try {
+                        $url = app(\App\Services\Billing\OnlinePayments::class)->start($invoice, auth()->user(), (float) $data['amount'], $data['phone'] ?? null);
+                    } catch (\Illuminate\Validation\ValidationException $e) {
+                        throw $e;
+                    } catch (\Throwable $e) {
+                        report($e);
+                        \Filament\Notifications\Notification::make()->danger()->title('Paiement en ligne indisponible pour le moment')->body('Réessayez plus tard ou payez à la caisse.')->send();
+
+                        return null;
+                    }
+
+                    return $this->redirect($url);
+                }),
+
             Action::make('reportCard')->label('Bulletin (PDF)')->icon(Heroicon::OutlinedDocumentArrowDown)->color('gray')
                 ->visible(fn () => $this->child()?->currentEnrolment !== null)
                 ->schema(fn () => [Select::make('period')->label('Période')->required()

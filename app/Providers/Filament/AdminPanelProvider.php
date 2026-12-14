@@ -32,7 +32,11 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(\App\Filament\Auth\Login::class)
+            ->passwordReset()
+            ->profile(isSimple: false)
+            ->multiFactorAuthentication([\Filament\Auth\MultiFactor\App\AppAuthentication::make()->recoverable()->brandName('Nanya')], isRequired: true)
+            ->multiFactorAuthenticationRequiredMiddlewareName(\App\Http\Middleware\RequireTwoStepLoginForOfficeStaff::class)
             ->brandName('Nanya Établissement')
             ->brandLogo(asset('brand/nece-on-light.png'))
             ->darkMode(false)
@@ -45,6 +49,7 @@ class AdminPanelProvider extends PanelProvider
                 'gray' => Color::Stone,
             ])
             ->tenant(Establishment::class, slugAttribute: 'slug')
+            ->tenantProfile(\App\Filament\Pages\Tenancy\EstablishmentSettings::class)
             ->searchableTenantMenu()
             ->navigationGroups([
                 NavigationGroup::make('Apprenants'),

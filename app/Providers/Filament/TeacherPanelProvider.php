@@ -26,7 +26,11 @@ class TeacherPanelProvider extends PanelProvider
         return $panel
             ->id('teacher')
             ->path('enseignant')
-            ->login()
+            ->login(\App\Filament\Auth\Login::class)
+            ->passwordReset()
+            ->profile(isSimple: false)
+            ->multiFactorAuthentication([\Filament\Auth\MultiFactor\App\AppAuthentication::make()->recoverable()->brandName('Nanya')], isRequired: true)
+            ->multiFactorAuthenticationRequiredMiddlewareName(\App\Http\Middleware\RequireTwoStepLoginForOfficeStaff::class)
             ->brandName('Nanya — Espace enseignant')
             ->brandLogo(asset('brand/nece-on-light.png'))
             ->darkMode(false)

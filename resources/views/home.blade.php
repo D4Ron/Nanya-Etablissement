@@ -37,7 +37,8 @@
         <a class="space" href="{{ url('/parent') }}"><b>Parents</b><span>Notes, absences, devoirs et paiements de vos enfants.</span><i>Entrer →</i></a>
         <a class="space" href="{{ url('/eleve') }}"><b>Élèves et étudiants</b><span>Ton emploi du temps, tes devoirs et tes notes.</span><i>Entrer →</i></a>
     </div>
-    <footer>© {{ date('Y') }} Groupe Nanya</footer>
+    <p style="margin-top:1.6rem">Parent ou étudiant sans accès ? <a href="{{ route('family-signup') }}" style="color:var(--gold);font-weight:600">Créez-le avec votre numéro de téléphone</a>.</p>
+    <footer>© {{ date('Y') }} Groupe Nanya · <a href="{{ route('privacy') }}" style="color:inherit">Confidentialité</a></footer>
 </main>
 </body>
 </html>

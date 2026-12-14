@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Someone other than a guardian who may collect the child at the gate. */
 class AuthorizedPickup extends Model
 {
-    use BelongsToEstablishment;
+    use \App\Models\Concerns\NormalizesPhones, BelongsToEstablishment;
+
+    protected array $phoneAttributes = ['phone'];
 
     protected $guarded = ['id', 'establishment_id'];
 
