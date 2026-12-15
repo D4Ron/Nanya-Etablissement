@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -42,6 +44,8 @@ public class AuthoringController {
     private final Lessons lessons;
     private final Quizzes quizzes;
     private final Questions questions;
+    private final Attempts attempts;
+    private final QuizEngine engine;
 
     public record SubjectRequest(@NotBlank String code, @NotBlank String name, String color, String icon) {
     }
@@ -76,6 +80,9 @@ public class AuthoringController {
     }
 
     public record Created(UUID id) {
+    }
+
+    public record GradeRequest(@NotNull Map<UUID, Double> points, @Size(max = 2000) String feedback) {
     }
 
     @PostMapping("/subjects")
@@ -255,6 +262,22 @@ public class AuthoringController {
         return new Created(q.getId());
     }
 
+    @Operation(summary = "Copies à corriger (réponses libres) d'un questionnaire")
+    @GetMapping("/quizzes/{id}/to-grade")
+    public List<QuizEngine.ToGrade> toGrade(@PathVariable UUID id) {
+        Quiz quiz = get(quizzes, id, "Questionnaire");
+        editable(quiz);
+        return engine.toGrade(quiz);
+    }
+
+    @Operation(summary = "Corriger une copie : points par réponse libre, commentaire")
+    @PostMapping("/attempts/{id}/grade")
+    public QuizEngine.Result grade(@PathVariable UUID id, @Valid @RequestBody GradeRequest r) {
+        Attempt a = get(attempts, id, "Copie");
+        editable(a.getQuiz());
+        return engine.grade(a, r.points(), r.feedback(), AuthenticatedAccount.require().id());
+    }
+
     private Question build(QuestionRequest r, Product product) {
         Question q = new Question();
         q.setProduct(product);
@@ -266,7 +289,8 @@ public class AuthoringController {
         q.setExplanation(r.explanation());
         q.setAudioUrl(r.audioUrl());
         List<ChoiceRequest> list = r.choices() == null ? List.of() : r.choices();
-        if (q.getType() != QuestionType.SHORT_ANSWER && list.size() < 2) {
+        boolean free = q.getType() == QuestionType.SHORT_ANSWER || q.getType() == QuestionType.OPEN;
+        if (!free && list.size() < 2) {
             throw new BadRequestException("Il faut au moins deux réponses possibles.");
         }
         if (q.getType() == QuestionType.SHORT_ANSWER && (r.expectedAnswer() == null || r.expectedAnswer().isBlank())) {

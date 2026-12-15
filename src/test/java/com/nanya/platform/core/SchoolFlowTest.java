@@ -191,9 +191,12 @@ class SchoolFlowTest extends ApiTest {
         var form = get("/api/public/tokoin/admissions", null, null).andExpect(status().isOk());
         String year = first(read(form, "$.years[*].id"));
         String level = first(read(form, "$.levels[?(@.name == '6e')].id"));
-        send(post("/api/public/tokoin/admissions"), """
+        String ref = read(send(post("/api/public/tokoin/admissions"), """
                 {"yearId":"%s","levelId":"%s","firstName":"Sena","lastName":"Akakpo","guardianName":"Rita Akakpo","guardianPhone":"98 76 54 32"}
-                """.formatted(year, level), null, null).andExpect(status().isCreated()).andExpect(jsonPath("$.reference", startsWith("ADM-")));
+                """.formatted(year, level), null, null).andExpect(status().isCreated()).andExpect(jsonPath("$.reference", startsWith("ADM-"))), "$.reference");
+        get("/api/public/tokoin/admissions/" + ref + "?contact=%2B22898765432", null, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUBMITTED")).andExpect(jsonPath("$.level").value("6e"));
+        get("/api/public/tokoin/admissions/" + ref + "?contact=90000000", null, null).andExpect(status().isNotFound());
         get("/api/public/nowhere/admissions", null, null).andExpect(status().isNotFound());
 
         String secretary = login("secretariat@nanya.test");
@@ -201,6 +204,7 @@ class SchoolFlowTest extends ApiTest {
         send(post("/api/school/admissions/" + id + "/enrol"), "{\"classId\":\"%s\"}".formatted(classId(secretary, "tokoin", "3e A")), secretary, "tokoin")
                 .andExpect(status().isBadRequest());
         send(put("/api/school/admissions/" + id), "{\"status\":\"ACCEPTED\"}", secretary, "tokoin").andExpect(status().isOk());
+        get("/api/public/tokoin/admissions/" + ref + "?contact=98765432", null, null).andExpect(jsonPath("$.status").value("ACCEPTED"));
         send(post("/api/school/admissions/" + id + "/enrol"), "{\"classId\":\"%s\"}".formatted(classId(secretary, "tokoin", "3e A")), secretary, "tokoin")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ENROLLED"));
         assertThat(messagesTo("+22898765432", "admission")).isEqualTo(2);

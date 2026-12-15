@@ -1,16 +1,20 @@
 package com.nanya.platform.school;
 
+import com.nanya.platform.core.common.NotFoundException;
 import com.nanya.platform.core.org.ModuleKey;
 import com.nanya.platform.core.tenancy.Tenants;
+import com.nanya.platform.school.Repositories.Admissions;
 import com.nanya.platform.school.Repositories.Levels;
 import com.nanya.platform.school.Repositories.RequiredDocuments;
 import com.nanya.platform.school.Repositories.Years;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,6 +30,7 @@ public class PublicAdmissionController {
     private final Levels levels;
     private final RequiredDocuments documents;
     private final AdmissionController admissions;
+    private final Admissions applications;
 
     public record Option(UUID id, String name) {
     }
@@ -34,6 +39,54 @@ public class PublicAdmissionController {
     }
 
     public record Receipt(String reference, String message) {
+    }
+
+    public record Tracking(String reference, String applicant, String level, String status, String message, LocalDate testOn,
+                           List<String> documentsMissing) {
+    }
+
+    @Operation(summary = "Suivre sa candidature : référence + e-mail ou téléphone donné à l'inscription")
+    @GetMapping("/{reference}")
+    public Tracking track(@PathVariable String slug, @PathVariable String reference, @RequestParam String contact) {
+        return tenants.inside(tenants.bySlug(slug, ModuleKey.SCHOOL), () -> {
+            AdmissionApplication a = applications.findByReference(reference.trim().toUpperCase())
+                    .filter(x -> matches(x, contact))
+                    // Same answer whether the reference or the contact is wrong: nothing to guess from.
+                    .orElseThrow(() -> new NotFoundException("Aucune candidature avec cette référence et ce contact."));
+            List<String> missing = documents.findAll().stream().filter(d -> !a.getDocumentsReceived().contains(d))
+                    .map(RequiredDocument::getName).toList();
+            return new Tracking(a.getReference(), a.getFirstName() + " " + a.getLastName(), a.getLevel().getName(),
+                    a.getStatus().name(), label(a.getStatus()), a.getTestOn(), missing);
+        });
+    }
+
+    private static boolean matches(AdmissionApplication a, String contact) {
+        String c = contact == null ? "" : contact.trim();
+        if (c.contains("@")) {
+            return c.equalsIgnoreCase(nz(a.getGuardianEmail())) || c.equalsIgnoreCase(nz(a.getApplicantEmail()));
+        }
+        String digits = c.replaceAll("\\D", "");
+        if (digits.length() < 8) {
+            return false;
+        }
+        String tail = digits.substring(digits.length() - 8);
+        return nz(a.getGuardianPhone()).replaceAll("\\D", "").endsWith(tail) || nz(a.getApplicantPhone()).replaceAll("\\D", "").endsWith(tail);
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static String label(AdmissionStatus s) {
+        return switch (s) {
+            case SUBMITTED -> "Candidature reçue, en attente d'examen.";
+            case UNDER_REVIEW -> "Votre dossier est en cours d'examen.";
+            case TEST_SCHEDULED -> "Un test d'entrée est prévu.";
+            case ACCEPTED -> "Candidature acceptée. Présentez-vous au secrétariat pour l'inscription.";
+            case WAITLISTED -> "Vous êtes sur liste d'attente.";
+            case REJECTED -> "Candidature non retenue.";
+            case ENROLLED -> "Inscription faite. Bienvenue !";
+        };
     }
 
     @GetMapping

@@ -5,6 +5,7 @@ import com.nanya.platform.core.common.BadRequestException;
 import com.nanya.platform.core.common.ForbiddenException;
 import com.nanya.platform.core.common.NotFoundException;
 import com.nanya.platform.core.identity.AccountRepository;
+import com.nanya.platform.core.notify.Inbox;
 import com.nanya.platform.learning.LearnerController;
 import com.nanya.platform.learning.LearningRepos;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,6 +37,7 @@ public class FamilyLinks {
     private final NeceRepos.Links links;
     private final AccountRepository accounts;
     private final LearningRepos.Events events;
+    private final Inbox inbox;
 
     public record LinkView(UUID learnerAccountId, String learnerName, boolean confirmed, String code) {
     }
@@ -60,6 +62,11 @@ public class FamilyLinks {
             link.setCode(String.format("%06d", RANDOM.nextInt(1_000_000)));
         }
         links.save(link);
+        if (link.getConfirmedAt() == null) {
+            String parent = accounts.findById(me).map(a -> a.getName()).orElse("Un parent");
+            inbox.send(account.getId(), "FAMILY", parent + " demande à suivre votre progression",
+                    "Si c'est bien votre parent ou tuteur, demandez-lui le code à 6 chiffres et saisissez-le dans « Ma famille ».", "/family");
+        }
         return new LinkView(account.getId(), account.getName(), link.getConfirmedAt() != null, link.getCode());
     }
 

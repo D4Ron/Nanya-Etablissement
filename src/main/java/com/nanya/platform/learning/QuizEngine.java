@@ -1,12 +1,14 @@
 package com.nanya.platform.learning;
 
-import com.nanya.platform.core.auth.AuthenticatedAccount;
 import com.nanya.platform.core.certification.Certificates;
 import com.nanya.platform.core.common.BadRequestException;
+import com.nanya.platform.core.identity.AccountRepository;
+import com.nanya.platform.core.notify.Inbox;
 import com.nanya.platform.learning.LearningRepos.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.text.Normalizer;
@@ -31,6 +33,8 @@ public class QuizEngine {
     private final Events events;
     private final Certificates certificates;
     private final ObjectMapper json;
+    private final AccountRepository accounts;
+    private final Inbox inbox;
 
     public record ChoiceView(UUID id, String text) {
     }
@@ -44,11 +48,13 @@ public class QuizEngine {
     public record AnswerInput(UUID questionId, Set<UUID> choiceIds, String text) {
     }
 
-    public record Correction(UUID questionId, boolean correct, double points, String explanation) {
+    /** pending: a free answer the teacher has not marked yet. */
+    public record Correction(UUID questionId, boolean correct, double points, String explanation, boolean pending) {
     }
 
     public record Result(UUID attemptId, double score, double maxScore, double percent, boolean passed, boolean late,
-                         Map<String, Object> breakdown, List<Correction> corrections, String certificateCode) {
+                         Map<String, Object> breakdown, List<Correction> corrections, String certificateCode,
+                         boolean awaitingGrading) {
     }
 
     @Transactional
@@ -110,8 +116,17 @@ public class QuizEngine {
         Map<String, int[]> topics = new TreeMap<>();
         Map<String, Integer> dimensions = new TreeMap<>();
         List<Correction> corrections = new ArrayList<>();
+        Map<String, Map<String, Object>> open = new LinkedHashMap<>();
         for (Question q : list) {
             AnswerInput in = byQuestion.get(q.getId());
+            if (q.getType() == QuestionType.OPEN) {
+                max += q.getPoints();
+                Map<String, Object> answer = new HashMap<>();
+                answer.put("text", in == null || in.text() == null ? "" : in.text().strip());
+                open.put(q.getId().toString(), answer);
+                corrections.add(new Correction(q.getId(), false, 0, null, true));
+                continue;
+            }
             if (quiz.getType() == QuizType.ORIENTATION) {
                 if (in != null && in.choiceIds() != null) {
                     q.getChoices().stream().filter(c -> in.choiceIds().contains(c.getId()) && c.getDimension() != null)
@@ -126,13 +141,11 @@ public class QuizEngine {
             int[] t = topics.computeIfAbsent(topic, k -> new int[2]);
             t[0] += right ? 1 : 0;
             t[1]++;
-            corrections.add(new Correction(q.getId(), right, right ? q.getPoints() : 0, q.getExplanation()));
+            corrections.add(new Correction(q.getId(), right, right ? q.getPoints() : 0, q.getExplanation(), false));
         }
         attempt.setSubmittedAt(now);
         attempt.setScore(score);
         attempt.setMaxScore(max);
-        double percent = max == 0 ? 0 : Math.round(score * 1000 / max) / 10.0;
-        attempt.setPassed(quiz.getType() != QuizType.ORIENTATION && percent >= quiz.getPassPercent());
         Map<String, Object> breakdown = new LinkedHashMap<>();
         if (quiz.getType() == QuizType.ORIENTATION) {
             breakdown.putAll(dimensions);
@@ -140,7 +153,93 @@ public class QuizEngine {
             topics.forEach((k, v) -> breakdown.put(k, List.of(v[0], v[1])));
         }
         attempt.setBreakdown(json.writeValueAsString(breakdown));
+        if (!open.isEmpty()) {
+            // Free answers: the result waits for the teacher.
+            attempt.setOpenAnswers(json.writeValueAsString(open));
+            attempt.setAwaitingGrading(true);
+            attempt.setPassed(false);
+            return new Result(attempt.getId(), score, max, percent(attempt), false, late, breakdown, corrections, null, true);
+        }
+        String code = finish(attempt);
+        return new Result(attempt.getId(), score, max, percent(attempt), attempt.isPassed(), late, breakdown, corrections, code, false);
+    }
 
+    /** Free answers waiting for this quiz's teacher. */
+    public record ToGrade(UUID attemptId, UUID accountId, String learner, Instant submittedAt, double autoScore, double maxScore,
+                          List<OpenAnswer> answers) {
+    }
+
+    public record OpenAnswer(UUID questionId, String question, double points, String text) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<ToGrade> toGrade(Quiz quiz) {
+        return attempts.findByQuizIdAndAwaitingGradingTrueOrderBySubmittedAtAsc(quiz.getId()).stream().map(a -> {
+            Map<String, Map<String, Object>> open = openAnswers(a);
+            List<OpenAnswer> list = open.entrySet().stream().map(e -> {
+                Question q = questions.findById(UUID.fromString(e.getKey())).orElseThrow();
+                return new OpenAnswer(q.getId(), q.getText(), q.getPoints(), String.valueOf(e.getValue().get("text")));
+            }).toList();
+            String name = accounts.findById(a.getAccountId()).map(x -> x.getName()).orElse("Apprenant");
+            return new ToGrade(a.getId(), a.getAccountId(), name, a.getSubmittedAt(), a.getScore(), a.getMaxScore(), list);
+        }).toList();
+    }
+
+    /** The teacher marks every free answer; the attempt is then final (progression, certificate, learner notified). */
+    @Transactional
+    public Result grade(Attempt attempt, Map<UUID, Double> points, String feedback, UUID graderId) {
+        if (!attempt.isAwaitingGrading()) {
+            throw new BadRequestException("Cette copie est déjà corrigée.");
+        }
+        Map<String, Map<String, Object>> open = openAnswers(attempt);
+        double added = 0;
+        List<Correction> corrections = new ArrayList<>();
+        for (var e : open.entrySet()) {
+            UUID qid = UUID.fromString(e.getKey());
+            Double p = points == null ? null : points.get(qid);
+            Question q = questions.findById(qid).orElseThrow();
+            if (p == null) {
+                throw new BadRequestException("Notez toutes les réponses libres (manque : « " + q.getText() + " »).");
+            }
+            if (p < 0 || p > q.getPoints()) {
+                throw new BadRequestException("Points hors barème pour « " + q.getText() + " » (0 à " + q.getPoints() + ").");
+            }
+            e.getValue().put("points", p);
+            added += p;
+            corrections.add(new Correction(qid, p >= q.getPoints(), p, q.getExplanation(), false));
+        }
+        attempt.setOpenAnswers(json.writeValueAsString(open));
+        attempt.setScore(attempt.getScore() + added);
+        attempt.setFeedback(feedback);
+        attempt.setGradedAt(Instant.now());
+        attempt.setGradedBy(graderId);
+        attempt.setAwaitingGrading(false);
+        String code = finish(attempt);
+        Quiz quiz = attempt.getQuiz();
+        inbox.send(attempt.getAccountId(), "GRADED", "Copie corrigée : " + quiz.getTitle(),
+                "Résultat : " + percent(attempt) + " %" + (code != null ? " — certificat délivré." : "."),
+                "/learning/attempts/" + attempt.getId());
+        Map<String, Object> breakdown = json.readValue(attempt.getBreakdown(), new TypeReference<Map<String, Object>>() {
+        });
+        return new Result(attempt.getId(), attempt.getScore(), attempt.getMaxScore(), percent(attempt), attempt.isPassed(), false,
+                breakdown, corrections, code, false);
+    }
+
+    private Map<String, Map<String, Object>> openAnswers(Attempt a) {
+        return a.getOpenAnswers() == null ? new LinkedHashMap<>()
+                : json.readValue(a.getOpenAnswers(), new TypeReference<LinkedHashMap<String, Map<String, Object>>>() {
+                });
+    }
+
+    private static double percent(Attempt a) {
+        return a.getMaxScore() == 0 ? 0 : Math.round(a.getScore() * 1000 / a.getMaxScore()) / 10.0;
+    }
+
+    /** Marks the attempt passed or not, records the progression and issues the certificate if one is due. */
+    private String finish(Attempt attempt) {
+        Quiz quiz = attempt.getQuiz();
+        double percent = percent(attempt);
+        attempt.setPassed(quiz.getType() != QuizType.ORIENTATION && percent >= quiz.getPassPercent());
         ProgressEvent e = new ProgressEvent();
         e.setAccountId(attempt.getAccountId());
         e.setProduct(quiz.getProduct());
@@ -149,21 +248,20 @@ public class QuizEngine {
         e.setLabel(quiz.getTitle());
         e.setScorePercent(quiz.getType() == QuizType.ORIENTATION ? null : percent);
         events.save(e);
-
-        String code = null;
-        if (quiz.isCertifying() && attempt.isPassed()) {
-            String holder = AuthenticatedAccount.current().map(AuthenticatedAccount::name).orElse("Apprenant");
-            code = certificates.issue(attempt.getAccountId(), holder, quiz.getTitle(), quiz.getProduct().name(), quiz.getId(), percent, null, null)
-                    .getVerificationCode();
-            ProgressEvent c = new ProgressEvent();
-            c.setAccountId(attempt.getAccountId());
-            c.setProduct(quiz.getProduct());
-            c.setKind("CERTIFICATE");
-            c.setRefId(quiz.getId());
-            c.setLabel("Certificat : " + quiz.getTitle());
-            events.save(c);
+        if (!quiz.isCertifying() || !attempt.isPassed()) {
+            return null;
         }
-        return new Result(attempt.getId(), score, max, percent, attempt.isPassed(), late, breakdown, corrections, code);
+        String holder = accounts.findById(attempt.getAccountId()).map(a -> a.getName()).orElse("Apprenant");
+        String code = certificates.issue(attempt.getAccountId(), holder, quiz.getTitle(), quiz.getProduct().name(), quiz.getId(), percent, null, null)
+                .getVerificationCode();
+        ProgressEvent c = new ProgressEvent();
+        c.setAccountId(attempt.getAccountId());
+        c.setProduct(quiz.getProduct());
+        c.setKind("CERTIFICATE");
+        c.setRefId(quiz.getId());
+        c.setLabel("Certificat : " + quiz.getTitle());
+        events.save(c);
+        return code;
     }
 
     static boolean correct(Question q, AnswerInput in) {
@@ -172,6 +270,7 @@ public class QuizEngine {
                 Set<UUID> expected = q.getChoices().stream().filter(Choice::isCorrect).map(Choice::getId).collect(Collectors.toSet());
                 yield in.choiceIds() != null && expected.equals(in.choiceIds());
             }
+            case OPEN -> false;
             case SHORT_ANSWER -> {
                 String given = normalize(in.text());
                 yield !given.isEmpty() && q.getExpectedAnswer() != null

@@ -16,8 +16,20 @@ Spring Boot 4.2 (Java 17), Spring Security + JWT, JPA / Hibernate 7, Flyway, Pos
 API on http://localhost:8080, documentation on http://localhost:8080/swagger-ui.html.
 The `dev` profile uses an in-memory database with demo data: establishments `tokoin`
 (school, Togo, XOF) and `bujumbura` (university, Burundi, BIF), accounts `*@nanya.test`,
-password `password` (`admin@`, `direction@`, `secretariat@`, `comptabilite@`, `k.amouzou@`,
-`parent@`, `direction.bujumbura@`, `academique.bujumbura@`).
+password `password`:
+
+- Établissement: `admin@`, `direction@`, `secretariat@`, `comptabilite@`, `k.amouzou@`,
+  `parent@`, `direction.bujumbura@`, `academique.bujumbura@`; `kossi@` is a pupil of tokoin
+  (opens Nanya School through his school).
+- NECE: `apprenant@` (learner with no subscription), `editeur@` (content editor),
+  `support@`, `recruteur@`, `partenaire@` (partner university).
+
+Learners can also sign up themselves: `POST /api/auth/signup/learner`. In `dev`, online
+payments go through a sandbox that approves everything.
+
+The AI tutor stays off (it answers with a polite message) until a Claude API key is given:
+`ANTHROPIC_API_KEY` in the environment, or `nanya.tutor.anthropic-api-key`. The model is
+`nanya.tutor.model` (default `claude-opus-5-5`).
 
 > If your machine has a global `SPRING_DATASOURCE_URL` variable, it overrides these settings.
 > Clear it in the terminal first (`$env:SPRING_DATASOURCE_URL = $null`). The tests are protected.
@@ -40,10 +52,21 @@ Production profile: `SPRING_PROFILES_ACTIVE=prod` with `DB_URL`, `DB_USERNAME`,
 ./mvnw test
 ```
 
-They go through the HTTP API on the demo data: sign-in by e-mail or local phone number,
-attempt limit, permissions per role and establishment, module switches enforced by the
-server, temporary passwords, audit log without secrets, and separation of establishments
-(a known id from another establishment is not found; nothing is saved without an establishment).
+They go through the HTTP API on the demo data (33 tests):
+
+- core: sign-in by e-mail or local phone number, attempt limit, permissions per role and
+  establishment, module switches enforced by the server, audit log without secrets,
+  separation of establishments.
+- school day: enrolment with a parent, roll call texting the family, teacher scope, published
+  marks only for families, report-card PDF, timetable clashes, desk / bank / Mobile Money
+  payments, arrears, university jury and transcript, online pre-registration, family SMS
+  signup, spreadsheet import, privacy export.
+- NECE: locked and free content, a pupil opening Nanya School through the school, buying with
+  Mobile Money, level test to verifiable certificate, timed mock exam to revision plan,
+  orientation to ranked opportunities and recruiter search, partner programme to co-signed
+  certificate, parent links, establishment buying modules, tutor and support, teacher
+  marking of free answers, the notification bell and announcements, tracking an online
+  application.
 
 ## Adding a module
 

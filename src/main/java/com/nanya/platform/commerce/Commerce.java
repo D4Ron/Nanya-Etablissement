@@ -1,6 +1,7 @@
 package com.nanya.platform.commerce;
 
 import com.nanya.platform.commerce.CommerceRepos.*;
+import com.nanya.platform.core.notify.Inbox;
 import com.nanya.platform.core.org.EstablishmentRepository;
 import com.nanya.platform.core.org.ModuleKey;
 import com.nanya.platform.core.payments.OnlinePayment;
@@ -34,6 +35,7 @@ public class Commerce implements PaymentPurposeHandler, LearningAccess.Entitleme
     private final Orders orders;
     private final Subscriptions subscriptions;
     private final EstablishmentRepository establishments;
+    private final Inbox inbox;
 
     @Override
     public String purpose() {
@@ -76,6 +78,11 @@ public class Commerce implements PaymentPurposeHandler, LearningAccess.Entitleme
         Instant now = Instant.now();
         boolean forSchool = offer.getAudience() == Offer.Audience.ESTABLISHMENT;
         UUID holder = order.getBeneficiaryAccountId() != null ? order.getBeneficiaryAccountId() : order.getAccountId();
+        inbox.send(order.getAccountId(), "PAYMENT", "Commande " + order.getNumber() + " payée",
+                offer.getName() + " est actif.", "/commerce/orders/" + order.getId());
+        if (!holder.equals(order.getAccountId()) && !forSchoolOffer(offer)) {
+            inbox.send(holder, "PAYMENT", "Nouvel abonnement : " + offer.getName(), "Offert par votre parent ou tuteur.", "/learning");
+        }
         var current = forSchool
                 ? subscriptions.findFirstByEstablishmentIdAndOfferIdAndEndsAtAfterOrderByEndsAtDesc(order.getEstablishmentId(), offer.getId(), now)
                 : subscriptions.findFirstByAccountIdAndOfferIdAndEndsAtAfterOrderByEndsAtDesc(holder, offer.getId(), now);
@@ -103,6 +110,10 @@ public class Commerce implements PaymentPurposeHandler, LearningAccess.Entitleme
             s.setAccountId(holder);
         }
         return subscriptions.save(s);
+    }
+
+    private static boolean forSchoolOffer(Offer offer) {
+        return offer.getAudience() == Offer.Audience.ESTABLISHMENT;
     }
 
     /** Every hour: ends what has run out and switches off modules no longer paid for. */

@@ -2,6 +2,7 @@ package com.nanya.platform.support;
 
 import com.nanya.platform.academics.TeacherScope;
 import com.nanya.platform.core.auth.AuthenticatedAccount;
+import com.nanya.platform.core.notify.Inbox;
 import com.nanya.platform.core.common.BadRequestException;
 import com.nanya.platform.core.common.ForbiddenException;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,6 +39,7 @@ public class SupportController {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Tickets tickets;
+    private final Inbox inbox;
 
     public record NewTicket(@NotBlank String subject, String category, UUID establishmentId, @NotBlank @Size(max = 8000) String body) {
     }
@@ -87,6 +89,9 @@ public class SupportController {
         boolean staff = support() && !t.getAccountId().equals(AuthenticatedAccount.require().id());
         add(t, r.body(), staff);
         t.setStatus(staff ? "ANSWERED" : "OPEN");
+        if (staff) {
+            inbox.send(t.getAccountId(), "SUPPORT", "Réponse à votre demande " + t.getNumber(), t.getSubject(), "/support/" + t.getId());
+        }
         t.setUpdatedAt(Instant.now());
         return TicketView.of(t, true);
     }

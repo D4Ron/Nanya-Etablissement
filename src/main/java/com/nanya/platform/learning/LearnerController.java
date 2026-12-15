@@ -70,7 +70,8 @@ public class LearnerController {
     public record HistoryLine(Instant at, Product product, String kind, String label, Double scorePercent) {
     }
 
-    public record AttemptRow(UUID id, String quiz, Product product, Instant at, double score, double maxScore, boolean passed, String breakdown) {
+    public record AttemptRow(UUID id, String quiz, Product product, Instant at, double score, double maxScore, boolean passed, String breakdown,
+                             boolean awaitingGrading, String feedback) {
     }
 
     private UUID me() {
@@ -210,7 +211,7 @@ public class LearnerController {
     public List<AttemptRow> myAttempts() {
         return attempts.findByAccountIdAndSubmittedAtIsNotNullOrderByStartedAtDesc(AuthenticatedAccount.require().id()).stream()
                 .map(a -> new AttemptRow(a.getId(), a.getQuiz().getTitle(), a.getQuiz().getProduct(), a.getSubmittedAt(), a.getScore(),
-                        a.getMaxScore(), a.isPassed(), a.getBreakdown())).toList();
+                        a.getMaxScore(), a.isPassed(), a.getBreakdown(), a.isAwaitingGrading(), a.getFeedback())).toList();
     }
 
     void event(UUID account, Product product, String kind, UUID ref, String label, Double score) {

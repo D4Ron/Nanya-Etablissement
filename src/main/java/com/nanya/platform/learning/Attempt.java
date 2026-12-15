@@ -35,4 +35,18 @@ public class Attempt extends BaseEntity {
     /** JSON: per topic {"topic": [right, total]} or per dimension for orientation tests. */
     @Column(length = 4000)
     private String breakdown;
+
+    /** Has free answers (OPEN questions) still to be marked by a teacher. */
+    private boolean awaitingGrading;
+
+    /** JSON: free answers {"questionId": {"text": "...", "points": 1.5}}. */
+    @Column(length = 20000)
+    private String openAnswers;
+
+    @Column(length = 2000)
+    private String feedback;
+
+    private Instant gradedAt;
+
+    private UUID gradedBy;
 }

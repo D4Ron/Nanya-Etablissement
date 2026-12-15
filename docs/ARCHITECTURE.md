@@ -46,12 +46,13 @@ platform and reached by any learner account.
 | **finance** (Établissement E, NECE "paiements") | fee schedules per level and country, invoices, instalments, payments, balances and arrears, receipts, bank-statement reconciliation, Mobile Money (FedaPay for XOF; BIF provider to choose), financial reports | Établissement + Nanya-School (both had it) |
 | **portal** (Établissement F) | admin, teacher, parent and student spaces; dashboards and statistics; documents and certificates | Établissement (API) + React interfaces |
 | **learning** (shared engine of NECE) | catalogue, courses, lessons, resources, exercises, auto-corrected assessments, progress, learner profile, global progression history, content management | Nanya-School |
-| **tutor** | AI tutor with guard-rails for minors, any provider | Nanya-School |
-| **commerce** (NECE transversal) | catalogue of offers and prices, orders, subscriptions, access rights to content | new |
-| **nece-school** | primary to lycée content on top of `learning`, parent space | Nanya-School |
-| **nece-langues** | six national languages, vocabulary and grammar exercises, listening/reading, audio recording and playback, level tests, certificates. Pronunciation scoring by AI is R&D (see estimate) | new |
-| **nece-success** | guidance, aptitude and psychometric tests, competitive exams, question bank, timed mock exams, revision plans, result analysis, profile-to-opportunity matching, candidate space | new |
-| **nece-university** | programmes and tracks, enrolments and subscriptions, exams, certificates co-signed with partner universities, public verification (QR), freelance missions, partner-university space | new |
+| **tutor** | AI tutor with guard-rails for minors (Claude by default, any provider behind `TutorClient`; off until a key is set) | Nanya-School |
+| **commerce** (NECE transversal) | offers priced per country, orders paid by Mobile Money, subscriptions, access rights to content; establishment subscriptions that switch modules on and off | new |
+| **nece** — School | primary to lycée content on top of `learning`; pupils of an establishment with the Learning module open it without a subscription; parent space (family links) | Nanya-School |
+| **nece** — Langues | national and international languages, vocabulary with reference audio, recordings scored by a tutor (automatic scoring behind `PronunciationScorer`, none by default), level tests that issue certificates | new |
+| **nece** — Success | orientation test (RIASEC profile), question bank, timed mock exams drawn at random, results by topic, revision plans, opportunities ranked against the learner's profile, recruiters' search of visible profiles | new |
+| **nece** — University | partner universities, online programmes (courses + final exam), certificates co-signed by the partner and verifiable by anyone, freelance missions and applications | new |
+| **support** | tickets from learners, families and establishments to the NECE team | new (interviews) |
 | **hr** (optional) | staff files, leave, payroll | NANYA Gestion |
 | **accounting** (optional) | SYSCOHADA chart, journal, ledger, balance, automatic postings from finance and payroll | NANYA Gestion |
 
@@ -62,7 +63,7 @@ the superior's brief:
 
 | Need | Where it goes |
 |---|---|
-| Buy modules one by one, by budget, as a subscription | module switches per establishment now; establishment subscriptions and invoicing later in `commerce` |
+| Buy modules one by one, by budget, as a subscription | `commerce`: establishment offers switch modules on when paid and off when the subscription ends |
 | Two university tracks: faculties (licence, master, doctorate, open to those who passed the national exam) and institutes (professional training) | `university`: programme track |
 | Report cards follow a template imposed by the national authority | `academics`: report-card templates per country |
 | Results must be kept for good, long after the student leaves; past platforms lost them | grades and transcripts are never physically deleted; backups off-site; export on request |
@@ -99,11 +100,29 @@ HTTP request
 - **Android**: the web interfaces are responsive; a packaged app (Capacitor or a PWA) can
   come later on the same API.
 
+## Platform roles
+
+Establishment roles (director, secretary, teacher, parent, student...) come from
+memberships. The NECE team and its partners work across establishments, so their roles sit
+on the account: `CONTENT_EDITOR` (writes the public catalogue, reviews recordings),
+`SUPPORT` (answers tickets, sees sales), `PARTNER_UNIVERSITY` (runs its programmes,
+co-signs certificates), `RECRUITER` (publishes opportunities and missions, searches visible
+profiles). The group administrator (`superAdmin`) can do all of it.
+
+NECE tables (catalogue, attempts, orders, subscriptions, certificates...) are platform-wide,
+not establishment-owned: a learner has one account everywhere. A school's own courses carry
+an optional `establishment_id` and are shown only to its members.
+
 ## Order of work
 
-1. core (this commit): countries, groups, establishments, module switches, accounts,
-   memberships and roles, JWT login by e-mail or phone, tenant isolation, audit log.
-2. school + academics + finance: port of Établissement, with its tests.
-3. learning + tutor: move Nanya-School's code onto the core (accounts, tenancy).
-4. commerce, then the four NECE products on top of `learning`.
-5. hr and accounting from NANYA Gestion, if schools ask for them.
+1. ~~core~~: countries, groups, establishments, module switches, accounts, memberships and
+   roles, JWT login by e-mail or phone, tenant isolation, audit log.
+2. ~~school + academics + university + finance + portal~~: port of Établissement, with its tests.
+3. ~~learning + tutor~~: Nanya-School's code moved onto the core and extended.
+4. ~~commerce, NECE School, Langues, Success, University, support~~.
+5. Next: the React back-office (replaces Filament), re-pointing the Nanya-School front-end,
+   e-mail verification for self-signup, a speech provider for pronunciation, a BIF payment
+   provider, the offline site server.
+6. hr and accounting from NANYA Gestion, if schools ask for them.
+
+How the old code bases are retired: [REPLACEMENT.md](REPLACEMENT.md).

@@ -38,6 +38,10 @@ class NeceFlowTest extends ApiTest {
         return ids.get(0);
     }
 
+    private static String first(String json) {
+        return json.replaceAll("[\\[\\]\"]", "").split(",")[0];
+    }
+
     private static String body(org.springframework.test.web.servlet.ResultActions r) throws Exception {
         return r.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     }
@@ -277,5 +281,70 @@ class NeceFlowTest extends ApiTest {
         send(post("/api/support/tickets/" + ticket + "/messages"), "{\"body\":\"C'est réglé.\"}", support, null)
                 .andExpect(jsonPath("$.status").value("ANSWERED"));
         get("/api/support/tickets/" + ticket, other, null).andExpect(status().isForbidden());
+        get("/api/notifications", pupil, null).andExpect(jsonPath("$[?(@.type == 'SUPPORT')]", hasSize(1)));
+    }
+
+    @Test
+    void aTeacherMarksFreeAnswersAndThePupilIsNotified() throws Exception {
+        String teacher = login("k.amouzou@nanya.test");
+        String quiz = read(send(post("/api/learning/authoring/quizzes"), """
+                {"product":"SCHOOL","title":"Devoir : la photosynthèse","type":"HOMEWORK","passPercent":50}""", teacher, "tokoin")
+                .andExpect(status().isCreated()), "$.id");
+        send(post("/api/learning/authoring/quizzes/" + quiz + "/questions"), """
+                {"text":"Où a lieu la photosynthèse ?","type":"SINGLE_CHOICE","choices":[{"text":"Dans les feuilles","correct":true},{"text":"Dans les racines"}]}""",
+                teacher, "tokoin").andExpect(status().isCreated());
+        String open = read(send(post("/api/learning/authoring/quizzes/" + quiz + "/questions"), """
+                {"text":"Expliquez en deux phrases à quoi sert la photosynthèse.","type":"OPEN","points":4}""", teacher, "tokoin")
+                .andExpect(status().isCreated()), "$.id");
+        send(post("/api/learning/authoring/quizzes/" + quiz + "/publish"), "", teacher, "tokoin").andExpect(status().isOk());
+
+        String pupil = login("kossi@nanya.test");
+        String started = body(send(post("/api/learning/quizzes/" + quiz + "/attempts"), "", pupil, null));
+        String attempt = JsonPath.read(started, "$.attemptId");
+        List<Map<String, Object>> qs = JsonPath.read(started, "$.questions");
+        String choice = qs.stream().filter(q -> "SINGLE_CHOICE".equals(q.get("type"))).map(q -> {
+            @SuppressWarnings("unchecked") var cs = (List<Map<String, Object>>) q.get("choices");
+            return "{\"questionId\":\"%s\",\"choiceIds\":[\"%s\"]}".formatted(q.get("id"),
+                    cs.stream().filter(c -> "Dans les feuilles".equals(c.get("text"))).findFirst().orElseThrow().get("id"));
+        }).findFirst().orElseThrow();
+        send(post("/api/learning/attempts/" + attempt + "/submit"),
+                "[" + choice + ",{\"questionId\":\"" + open + "\",\"text\":\"Elle fabrique le sucre de la plante avec la lumière.\"}]", pupil, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.awaitingGrading").value(true)).andExpect(jsonPath("$.passed").value(false))
+                .andExpect(jsonPath("$.maxScore").value(5.0));
+
+        get("/api/learning/authoring/quizzes/" + quiz + "/to-grade", login("editeur@nanya.test"), null).andExpect(status().isOk());
+        get("/api/learning/authoring/quizzes/" + quiz + "/to-grade", newLearner("Intrus"), null).andExpect(status().isForbidden());
+        get("/api/learning/authoring/quizzes/" + quiz + "/to-grade", teacher, "tokoin")
+                .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].answers[0].text", containsString("sucre")));
+        send(post("/api/learning/authoring/attempts/" + attempt + "/grade"), "{\"points\":{\"%s\":9}}".formatted(open), teacher, "tokoin")
+                .andExpect(status().isBadRequest());
+        send(post("/api/learning/authoring/attempts/" + attempt + "/grade"), "{\"points\":{\"%s\":3},\"feedback\":\"Bien, précisez le rôle de la lumière.\"}".formatted(open),
+                teacher, "tokoin").andExpect(status().isOk()).andExpect(jsonPath("$.score").value(4.0)).andExpect(jsonPath("$.passed").value(true));
+        send(post("/api/learning/authoring/attempts/" + attempt + "/grade"), "{\"points\":{\"%s\":4}}".formatted(open), teacher, "tokoin")
+                .andExpect(status().isBadRequest());
+
+        get("/api/learning/me/attempts", pupil, null).andExpect(jsonPath("$[0].feedback", containsString("lumière")))
+                .andExpect(jsonPath("$[0].awaitingGrading").value(false));
+        get("/api/notifications/unread-count", pupil, null).andExpect(jsonPath("$.count", greaterThanOrEqualTo(1)));
+        String item = first(read(get("/api/notifications", pupil, null), "$[?(@.type == 'GRADED')].id"));
+        send(post("/api/notifications/" + item + "/read"), "", pupil, null).andExpect(jsonPath("$.read").value(true));
+        send(post("/api/notifications/" + item + "/read"), "", teacher, null).andExpect(status().isNotFound());
+        send(post("/api/notifications/read-all"), "", pupil, null).andExpect(status().isOk());
+        get("/api/notifications/unread-count", pupil, null).andExpect(jsonPath("$.count").value(0));
+    }
+
+    @Test
+    void announcementsGoToTheRightPeople() throws Exception {
+        String director = login("direction@nanya.test");
+        send(post("/api/notifications/broadcast"), "{\"title\":\"Réunion des parents samedi\",\"roles\":[\"PARENT\"]}", director, "tokoin")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sent", greaterThan(0)));
+        get("/api/notifications", login("parent@nanya.test"), null).andExpect(jsonPath("$[*].title", hasItem("Réunion des parents samedi")));
+        String teacher = login("k.amouzou@nanya.test");
+        send(post("/api/notifications/broadcast"), "{\"title\":\"À tous\"}", teacher, "tokoin").andExpect(status().isForbidden());
+        send(post("/api/notifications/broadcast"), "{\"title\":\"Contrôle lundi\",\"roles\":[\"STUDENT\"]}", teacher, "tokoin")
+                .andExpect(status().isOk());
+        send(post("/api/notifications/broadcast"), "{\"title\":\"Spam\"}", newLearner("Spammeur"), null).andExpect(status().isForbidden());
+        send(post("/api/notifications/broadcast"), "{\"title\":\"Maintenance ce soir\"}", login("support@nanya.test"), null)
+                .andExpect(status().isOk());
     }
 }

@@ -110,3 +110,13 @@ input[type=file]{padding:9px!important;font-size:13px}
 @media (min-width:901px){#login{align-items:start}.lg-right{height:max-content}}
 @media (max-width:1150px){.lg-draw .acc{display:none}}
 .lg-right{justify-content:safe center}
+/* NECE learner space */
+.nece-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.nece-card{position:relative;border:1px solid var(--rule);border-radius:12px;padding:16px 16px 14px;background:var(--surface);display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.nece-card h4{font-size:15px;font-weight:600;margin:4px 0 0}
+.nece-card .btn{margin-top:auto;align-self:flex-start}
+.nc-band{position:absolute;left:0;top:0;right:0;height:4px}
+.nc-meta{font-size:12.5px;margin:2px 0 6px}
+.nc-price{font-family:'Newsreader',serif;font-size:26px;margin:0}
+.big-rows>div>:last-child:is(.btn,.st){margin-left:auto;flex:none}
+.panel .big-rows>div{padding:12px 4px}

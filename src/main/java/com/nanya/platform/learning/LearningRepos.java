@@ -59,6 +59,8 @@ public final class LearningRepos {
 
         @EntityGraph(attributePaths = "quiz")
         List<Attempt> findByAccountIdAndSubmittedAtIsNotNullOrderByStartedAtDesc(UUID accountId);
+
+        List<Attempt> findByQuizIdAndAwaitingGradingTrueOrderBySubmittedAtAsc(UUID quizId);
     }
 
     public interface Enrolments extends JpaRepository<CourseEnrolment, UUID> {
