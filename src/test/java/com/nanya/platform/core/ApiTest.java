@@ -31,7 +31,7 @@ public abstract class ApiTest {
         return JsonPath.read(body, "$.token");
     }
 
-    protected ResultActions call(MockHttpServletRequestBuilder request, String token, String establishment) throws Exception {
+    protected ResultActions call(org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder<?> request, String token, String establishment) throws Exception {
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }

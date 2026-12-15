@@ -21,6 +21,8 @@ import java.lang.annotation.*;
         "spring.datasource.password=",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "nanya.seed.demo=true",
+        "nanya.payments.sandbox=true",
+        "nanya.messages.delay-ms=600000",
         "nanya.jwt.secret=dGVzdC1vbmx5LW5hbnlhLXBsYXRmb3JtLXNlY3JldC0zMi1ieXRlcy1sb25n"
 })
 public @interface PlatformTest {

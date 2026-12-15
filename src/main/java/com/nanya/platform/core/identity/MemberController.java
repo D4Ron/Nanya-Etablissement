@@ -115,6 +115,11 @@ public class MemberController {
         membership.setActive(false);
     }
 
+    /** For modules that create a person's access then attach their own file to the account. */
+    public Account account(UUID id) {
+        return accounts.findById(id).orElseThrow();
+    }
+
     private static String temporaryPassword() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 10; i++) {

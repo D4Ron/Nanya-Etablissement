@@ -10,6 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @SpringBootApplication
 @EnableScheduling
+@org.springframework.data.jpa.repository.config.EnableJpaRepositories(considerNestedRepositories = true)
 public class NanyaPlatformApplication {
 
     public static void main(String[] args) {
