@@ -49,6 +49,12 @@ public class Account extends BaseEntity {
 
     private Instant lastLoginAt;
 
+    @jakarta.persistence.ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
+    @jakarta.persistence.CollectionTable(name = "account_platform_roles", joinColumns = @jakarta.persistence.JoinColumn(name = "account_id"))
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @jakarta.persistence.Column(name = "role")
+    private java.util.Set<PlatformRole> platformRoles = new java.util.HashSet<>();
+
     public Account(String name, String email, String phone) {
         this.name = name;
         this.email = email == null || email.isBlank() ? null : email.trim().toLowerCase();

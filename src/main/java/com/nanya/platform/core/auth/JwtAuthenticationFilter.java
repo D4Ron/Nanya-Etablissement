@@ -34,7 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (id != null) {
                 accounts.findById(id).filter(a -> a.isEnabled()).ifPresent(account -> {
                     var principal = AuthenticatedAccount.of(account);
-                    var authorities = principal.superAdmin() ? List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN")) : List.<SimpleGrantedAuthority>of();
+                    var authorities = principal.platformAuthorities();
                     SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal, null, authorities));
                 });
             }

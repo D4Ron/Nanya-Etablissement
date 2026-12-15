@@ -24,6 +24,8 @@ public class OnlinePayments {
         Optional<OnlinePayment> findByProviderAndProviderReference(String provider, String reference);
 
         List<OnlinePayment> findByStatus(String status);
+
+        Optional<OnlinePayment> findFirstByPurposeAndPurposeIdOrderByCreatedAtDesc(String purpose, UUID purposeId);
     }
 
     public record Request(UUID establishmentId, String purpose, UUID purposeId, UUID accountId, BigDecimal amount, String currency,
@@ -95,6 +97,16 @@ public class OnlinePayments {
         }
         payments.findByProviderAndProviderReference(providerName, reference).ifPresent(p -> refresh(p.getId()));
         return true;
+    }
+
+    public Optional<OnlinePayment> latestFor(String purpose, UUID purposeId) {
+        return payments.findFirstByPurposeAndPurposeIdOrderByCreatedAtDesc(purpose, purposeId);
+    }
+
+    /** Polls the provider for the latest payment of something (when the webhook has not come). */
+    @Transactional
+    public void refreshFor(String purpose, UUID purposeId) {
+        latestFor(purpose, purposeId).ifPresent(p -> refresh(p.getId()));
     }
 
     public Optional<OnlinePayment> find(UUID id) {

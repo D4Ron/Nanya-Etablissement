@@ -81,9 +81,7 @@ public class TenantFilter extends OncePerRequestFilter {
                 Set<String> granted = account.superAdmin() ? permissions.all().keySet() : permissions.forRoles(roles);
                 granted.forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
                 roles.forEach(r -> authorities.add(new SimpleGrantedAuthority("ROLE_" + r.name())));
-                if (account.superAdmin()) {
-                    authorities.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
-                }
+                authorities.addAll(account.platformAuthorities());
                 SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(account, null, authorities));
             }
             chain.doFilter(request, response);
