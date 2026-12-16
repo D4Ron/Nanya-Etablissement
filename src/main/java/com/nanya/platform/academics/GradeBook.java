@@ -101,7 +101,7 @@ public class GradeBook {
         for (Enrolment e : enrolments.findBySchoolClassIdAndStatusOrderByStudentLastNameAscStudentFirstNameAsc(schoolClass.getId(), EnrolmentStatus.ACTIVE)) {
             Map<UUID, BigDecimal> byPeriod = new LinkedHashMap<>();
             reports.forEach((periodId, report) -> byPeriod.put(periodId, report.students().stream()
-                    .filter(r -> r.studentId().equals(e.getStudent().getId())).map(Row::average).findFirst().orElse(null)));
+                    .filter(r -> r.studentId().equals(e.getStudent().getId())).findFirst().map(Row::average).orElse(null)));
             rows.add(new YearRow(e.getStudent().getId(), enrolmentOf.get(e.getStudent().getId()), e.getStudent().fullName(), byPeriod,
                     mean(byPeriod.values().stream().filter(Objects::nonNull).toList()), null));
         }

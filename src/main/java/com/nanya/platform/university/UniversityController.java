@@ -103,6 +103,14 @@ public class UniversityController {
         return FacultyDto.from(faculties.save(f));
     }
 
+    public record DepartmentDto(UUID id, String name) {
+    }
+
+    @GetMapping("/faculties/{facultyId}/departments")
+    public List<DepartmentDto> departments(@PathVariable UUID facultyId) {
+        return departments.findByFacultyIdOrderByName(facultyId).stream().map(d -> new DepartmentDto(d.getId(), d.getName())).toList();
+    }
+
     @PostMapping("/departments")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('university.manage')")

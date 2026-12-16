@@ -91,6 +91,20 @@ public class FamilyPortalController {
         return mine().stream().map(this::child).toList();
     }
 
+    public record PeriodLine(UUID id, String name) {
+    }
+
+    @Operation(summary = "Périodes de l'année de l'enfant (pour choisir le bulletin)")
+    @GetMapping("/children/{id}/periods")
+    @RequiresModule(ModuleKey.ACADEMICS)
+    public List<PeriodLine> periods(@PathVariable UUID id) {
+        Child c = child(check(id));
+        if (c.yearId() == null) {
+            return List.of();
+        }
+        return periods.findByAcademicYearIdOrderByPosition(c.yearId()).stream().map(p -> new PeriodLine(p.getId(), p.getName())).toList();
+    }
+
     @GetMapping("/children/{id}/grades")
     @RequiresModule(ModuleKey.ACADEMICS)
     public List<GradeLine> grades(@PathVariable UUID id) {

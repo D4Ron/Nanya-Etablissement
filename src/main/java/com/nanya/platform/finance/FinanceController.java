@@ -53,6 +53,7 @@ public class FinanceController {
     private final Classes classes;
     private final Enrolments enrolments;
     private final Students students;
+    private final StudentGuardians studentGuardians;
     private final BillingService billing;
     private final BankReconciliation bank;
     private final SchoolService school;
@@ -282,14 +283,21 @@ public class FinanceController {
     @PreAuthorize("hasAuthority('billing.view')")
     public List<ArrearsRow> arrears(@RequestParam UUID yearId, @RequestParam(required = false) LocalDate on) {
         LocalDate day = on == null ? LocalDate.now() : on;
-        var links = new HashMap<UUID, String>();
+        var phones = new HashMap<UUID, String>();
         return invoices.findByEnrolmentAcademicYearId(yearId).stream().filter(i -> i.overdue(day).signum() > 0)
                 .sorted(Comparator.comparing((Invoice i) -> i.overdue(day)).reversed())
                 .map(i -> new ArrearsRow(i.getId(), i.getStudent().getId(), i.getStudent().fullName(), i.getEnrolment().getSchoolClass().getName(),
-                        i.getTotal(), i.getPaid(), i.overdue(day), links.get(i.getStudent().getId()))).toList();
+                        i.getTotal(), i.getPaid(), i.overdue(day), phones.computeIfAbsent(i.getStudent().getId(), this::familyPhone))).toList();
     }
 
     @Operation(summary = "Rapport financier du jour (encaissements par mode, situation de l'année)")
+    /** Phone of the main contact, else of the first guardian who has one. */
+    private String familyPhone(UUID studentId) {
+        return studentGuardians.findByStudentId(studentId).stream()
+                .sorted(Comparator.comparing((StudentGuardian l) -> !l.isPrimaryContact()))
+                .map(l -> l.getGuardian().getPhone()).filter(p -> p != null && !p.isBlank()).findFirst().orElse(null);
+    }
+
     @GetMapping("/daily-report")
     @PreAuthorize("hasAuthority('finance.reports')")
     public DailyReport daily(@RequestParam(required = false) LocalDate day) {

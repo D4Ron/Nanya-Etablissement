@@ -1,0 +1,149 @@
+/* Shell: sign-in, spaces (office, teacher, family), navigation, notifications. */
+'use strict';
+
+const App = {
+  me:null, E:null, list:[], space:'office',
+  can(p){ return !!this.me?.superAdmin || !!this.E?.permissions?.includes(p); },
+  has(m){ return !!this.E?.modules?.includes(m); },
+  role(r){ return !!this.E?.roles?.includes(r); },
+  get uni(){ return this.E?.kind==='UNIVERSITY'; },
+  money(v){ return v===null||v===undefined?'—':`${Number(v).toLocaleString('fr-FR',{maximumFractionDigits:0})} ${this.E?.currencyCode==='XOF'?'FCFA':this.E?.currencyCode==='BIF'?'FBu':(this.E?.currencyCode||'')}`; },
+
+  async start(){
+    if(location.hash.startsWith('#/inscription/')||location.hash.startsWith('#/acces-famille')) return Pub.route();
+    if(!API.token) return this.showLogin();
+    try{ this.me=await API.get('/api/me',{noEst:true}); }catch{ return this.showLogin(); }
+    if(this.me.mustChangePassword) return this.showPasswordChange(true);
+    await this.enter();
+  },
+  async enter(){
+    this.list=this.me.establishments;
+    if(this.me.superAdmin){ // the group administrator sees every establishment, with every permission
+      const all=await API.get('/api/establishments',{noEst:true});
+      this.list=all.map(e=>this.list.find(x=>x.id===e.id)||{id:e.id,slug:e.slug,name:e.name,kind:e.kind,countryCode:e.countryCode,currencyCode:e.currencyCode,modules:e.modules,roles:[],permissions:[]});
+    }
+    if(!this.list.length){ return this.showLogin("Ce compte n'est rattaché à aucun établissement. Contactez le secrétariat."); }
+    this.E=this.list.find(e=>e.slug===API.est)||this.list[0]; API.est=this.E.slug;
+    const office=this.me.superAdmin||this.E.roles.some(r=>OFFICE.includes(r));
+    this.space=office?'office':this.E.roles.includes('TEACHER')?'teacher':'family';
+    $('#login').classList.add('hide'); $('#public').hidden=true;
+    $('#app').hidden=this.space==='family'; $('#family').hidden=this.space!=='family';
+    document.body.className=this.space==='office'?'r-admin':this.space==='teacher'?'r-teacher':(this.E.roles.includes('PARENT')?'r-parent':this.uni?'r-univ':'r-lycee');
+    const who=`${av(this.me.name)}<div><b>${esc(this.me.name)}</b><small>${esc(this.me.superAdmin&&!this.E.roles.length?'Administrateur du groupe':this.E.roles.map(r=>L.role[r]).join(', '))}</small></div>`;
+    $('#meA').innerHTML=who; $('#meF').innerHTML=who;
+    $('#sbCtx').innerHTML=this.list.length>1?`<label>Établissement</label>${sel('est',this.list.map(e=>[e.slug,e.name]),this.E.slug)}`:`<b>${esc(this.E.name)}</b>${esc(L.kind[this.E.kind]||'')}`;
+    $('#sbFoot').innerHTML=`Nanya Établissement<br>${esc(this.E.name)}`;
+    if(!location.hash||location.hash==='#'||location.hash==='#/') location.hash='#/'+this.home();
+    else this.route();
+    this.bell();
+  },
+  home(){ return this.space==='office'?(this.can('dashboard.view')?'accueil':this.can('students.view')?'eleves':this.can('billing.view')?'caisse':'compte'):this.space==='teacher'?'jour':'f-accueil'; },
+
+  nav(){
+    const c=p=>this.can(p), m=k=>this.has(k);
+    if(this.space==='teacher') return [['Mon travail',[['jour','Ma journée','home'],['classes','Mes classes','users'],['edt','Emploi du temps','cal'],['annonces','Annonces','msg']]],['Compte',[['compte','Mon compte','shield']]]];
+    return [
+      ['Pilotage',[c('dashboard.view')&&['accueil','Vue d’ensemble','home'],this.me.superAdmin&&['etablissements','Établissements et modules','build']]],
+      ['Scolarité',[c('students.view')&&['eleves','Élèves','users'],c('admissions.manage')&&['admissions','Admissions','inbox'],c('students.manage')&&['import','Importer des élèves','up']]],
+      ['Pédagogie',m('ACADEMICS')?[(c('curriculum.manage')||c('structure.view'))&&['programmes','Matières et programmes','book'],c('structure.view')&&['edt','Emplois du temps','cal'],(c('attendance.view')||c('attendance.record'))&&['presences','Présences','roll'],(c('grades.view')||c('grades.enter'))&&['notes','Notes','grade'],c('grades.view')&&['resultats','Résultats et bulletins','chart'],c('results.deliberate')&&['deliberations','Délibérations','check'],c('teachers.presence')&&['heures','Présence des enseignants','task'],m('PRESCHOOL')&&c('attendance.record')&&['competences','Préscolaire','star']]:[]],
+      ['Université',m('UNIVERSITY')?[['universite','Facultés, filières, UE','grad'],c('university.jury')&&['jurys','Jurys de semestre','check']]:[]],
+      ['Finances',m('FINANCE')?[c('fees.manage')&&['frais','Frais et facturation','doc'],c('payments.record')&&['caisse','Caisse','money'],c('billing.view')&&['bordereaux','Bordereaux bancaires','inbox'],c('bank.reconcile')&&['releves','Relevés bancaires','book'],c('billing.view')&&['impayes','Impayés','bell'],c('finance.reports')&&['rapport','Rapport du jour','chart']]:[]],
+      ['Personnes',[c('staff.view')&&['personnel','Personnel','staff'],c('members.view')&&['comptes','Comptes et rôles','shield']]],
+      ['Réglages',[c('structure.view')&&['structure','Années, classes, salles','build'],c('establishment.update')&&['etablissement','Établissement','home'],c('curriculum.manage')&&m('ACADEMICS')&&['bulletins','Modèle de bulletin','print'],c('members.manage')&&['annonces','Annonces','msg'],c('audit.view')&&['journal','Journal des actions','doc'],['compte','Mon compte','shield']]],
+    ].map(([t,items])=>[t,items.filter(Boolean)]).filter(([,items])=>items.length);
+  },
+  ftabs(){ const t=[['f-accueil','Accueil','home']];
+    if(this.has('ACADEMICS')) t.push(['f-notes','Notes','grade'],['f-edt','Emploi du temps','cal'],['f-devoirs','Devoirs','task'],['f-presences','Absences','roll']);
+    if(this.has('FINANCE')) t.push(['f-paiements','Paiements','money']);
+    t.push(['compte','Compte','shield']); return t; },
+
+  async route(){
+    if(location.hash.startsWith('#/inscription/')||location.hash.startsWith('#/acces-famille')) return Pub.route();
+    if(!this.me) return this.start();
+    closeAll();
+    const [name,...args]=location.hash.slice(2).split('/').map(decodeURIComponent);
+    const k=V[name]?name:this.home();
+    if(this.space==='family'){
+      const tabs=this.ftabs(), cur=tabs.some(t=>t[0]===k)?k:'f-accueil';
+      $('#fTabs').innerHTML=tabs.map(([x,t])=>`<button class="f-tab ${x===cur?'on':''}" data-go="${x}">${t}</button>`).join('');
+      $('#fNav').innerHTML=tabs.map(([x,t,i])=>`<button class="${x===cur?'on':''}" data-go="${x}">${ic(i)}${t}</button>`).join('');
+      $('#fSpace').textContent=this.E.roles.includes('PARENT')?'Espace parent':'Espace élève';
+      return this.paint($('#fview'),k,args);
+    }
+    const nav=this.nav(), base=k.split('-')[0];
+    $('#nav').innerHTML=nav.map(([t,items])=>`<div class="nav-g"><h6>${t}</h6>${items.map(([x,l,i])=>`<button class="nav-a ${x===k||x===base?'on':''}" data-go="${x}">${ic(i)}${l}</button>`).join('')}</div>`).join('');
+    return this.paint($('#view'),k,args);
+  },
+  async paint(el,k,args){
+    this.current=[el,k,args]; el.innerHTML=loading();
+    try{ await V[k](el,...args); countUp(el); }
+    catch(e){ if(e.status!==401) el.innerHTML=`${head('Erreur','Impossible d’afficher cette page')}${panel('Ce qui s’est passé','',`<p>${esc(e.message)}</p>`)}`; }
+    window.scrollTo({top:0,behavior:'instant'});
+  },
+  /** Repaints the current screen in place (after a change). */
+  async reload(){ if(!this.current) return; const [el,k,args]=this.current; const y=scrollY; STILL=true; try{ await V[k](el,...args); }catch(e){ toast(e.message); } STILL=false; window.scrollTo({top:y,behavior:'instant'}); },
+  go(path){ if(location.hash==='#/'+path) this.route(); else location.hash='#/'+path; },
+
+  /* ---------- Sign-in ---------- */
+  showLogin(msg=''){
+    this.me=null; $('#app').hidden=true; $('#family').hidden=true; $('#public').hidden=true; $('#login').classList.remove('hide');
+    $('#lgPane').innerHTML=`<form id="lgForm" autocomplete="on" style="display:contents">
+      <div><h3>Connexion</h3><p class="sub">Avec votre e-mail ou votre numéro de téléphone.</p></div>
+      <div class="field"><label for="lgId">Identifiant</label><input id="lgId" name="identifier" autocomplete="username" required></div>
+      <div class="field"><label for="lgPw">Mot de passe</label><input id="lgPw" name="password" type="password" autocomplete="current-password" required></div>
+      <p class="lg-msg" id="lgMsg">${esc(msg)}</p>
+      <button class="btn btn-ink btn-lg" type="submit" id="lgBtn">Se connecter</button>
+      <div class="lg-links"><a href="#/acces-famille">Parent : créer mon accès</a><span class="muted">Mot de passe oublié : voyez le secrétariat</span></div>
+    </form>`;
+    $('#lgForm').addEventListener('submit',async e=>{ e.preventDefault(); const b=$('#lgBtn'); b.disabled=true; b.textContent='Connexion…';
+      try{ const r=await API.post('/api/auth/login',{identifier:$('#lgId').value.trim(),password:$('#lgPw').value},{noEst:true});
+        API.token=r.token; this.me=r.account; if(this.me.mustChangePassword) return this.showPasswordChange(true); history.replaceState(null,'',location.pathname); await this.enter(); }
+      catch(x){ $('#lgMsg').textContent=x.status===401||x.status===400?'Identifiant ou mot de passe incorrect.':x.message; }
+      finally{ b.disabled=false; b.textContent='Se connecter'; } });
+    $('#lgId').focus();
+  },
+  showPasswordChange(first){
+    $('#login').classList.remove('hide'); $('#app').hidden=true; $('#family').hidden=true;
+    $('#lgPane').innerHTML=`<form id="pwForm" style="display:contents"><div><h3>${first?'Choisissez votre mot de passe':'Changer de mot de passe'}</h3><p class="sub">${first?'Le mot de passe reçu est provisoire. Choisissez le vôtre (8 caractères au moins).':''}</p></div>
+      <div class="field"><label>Mot de passe actuel</label><input name="currentPassword" type="password" required></div>
+      <div class="field"><label>Nouveau mot de passe</label><input name="newPassword" type="password" minlength="8" required></div>
+      <p class="lg-msg" id="lgMsg"></p><button class="btn btn-ink btn-lg" type="submit">Enregistrer</button></form>`;
+    $('#pwForm').addEventListener('submit',async e=>{ e.preventDefault(); try{ await API.post('/api/me/password',values(e.target),{noEst:true}); this.me=await API.get('/api/me',{noEst:true}); toast('Mot de passe enregistré'); await this.enter(); }catch(x){ $('#lgMsg').textContent=x.message; } });
+  },
+  signOut(msg){ API.token=null; this.me=null; this.E=null; history.replaceState(null,'',location.pathname); this.showLogin(msg||''); },
+
+  /* ---------- Notifications ---------- */
+  async bell(){ try{ const n=(await API.get('/api/notifications/unread-count')).count; $$('[data-bell] .dot').forEach(d=>{ d.hidden=!n; d.textContent=n>9?'9+':n; }); }catch{} },
+  async openBell(){ const list=await API.get('/api/notifications');
+    $('#notif').innerHTML=`<header><h3>Notifications</h3><button class="ibtn" data-close>${ic('x')}</button></header>${list.length?list.slice(0,30).map(n=>`<button class="nt ${n.read?'':'new'}" data-act="readNote" data-id="${n.id}"><time>${when(n.at)}</time><p><b>${esc(n.title)}</b></p>${n.message?`<small>${esc(n.message)}</small>`:''}</button>`).join(''):'<p class="muted" style="padding:16px">Aucune notification.</p>'}${list.some(n=>!n.read)?`<div style="padding:12px 16px">${btn('Tout marquer comme lu','btn-line','data-act="readAll"')}</div>`:''}`;
+    openLayer('#notif'); },
+};
+ACT.readNote=async d=>{ await API.post(`/api/notifications/${d.id}/read`); App.bell(); App.openBell(); };
+ACT.readAll=async()=>{ await API.post('/api/notifications/read-all'); App.bell(); closeAll(); };
+
+/* ---------- My account ---------- */
+V.compte=async el=>{ const m=App.me;
+  el.innerHTML=`${head('Compte','Mon compte')}<div class="cols c-11">${panel('Mes informations','',`<dl class="kv"><dt>Nom</dt><dd>${esc(m.name)}</dd><dt>E-mail</dt><dd>${esc(m.email||'—')}</dd><dt>Téléphone</dt><dd>${esc(m.phone||'—')}</dd><dt>Établissement</dt><dd>${esc(App.E.name)}</dd><dt>Rôles</dt><dd>${esc(App.E.roles.map(r=>L.role[r]).join(', ')||'Administrateur du groupe')}</dd></dl>`)}
+  ${panel('Mot de passe','8 caractères au moins',`<form class="paysheet" data-form="pw" style="padding:0">${fld('Mot de passe actuel','<input name="currentPassword" type="password" required>')}${fld('Nouveau mot de passe','<input name="newPassword" type="password" minlength="8" required>')}<p class="err" id="fErr"></p>${btn('Changer le mot de passe','btn-ink','type="submit"')}</form>`)}</div>`; };
+FORMS.pw=async v=>{ await API.post('/api/me/password',v,{noEst:true}); toast('Mot de passe changé'); App.reload(); };
+
+/* ---------- Events ---------- */
+document.addEventListener('click',async e=>{ const t=e.target;
+  if(t.id==='scrim'||t.id==='modal'||t.closest('[data-close]')){ closeAll(); return; }
+  if(t.closest('[data-logout]')){ App.signOut(); return; }
+  if(t.closest('[data-bell]')){ App.openBell(); return; }
+  if(t.closest('#burger')){ $('#side').classList.add('on'); $('#scrim').classList.add('on'); return; }
+  const g=t.closest('[data-go]'); if(g){ App.go(g.dataset.go); return; }
+  const a=t.closest('[data-act]'); if(a&&ACT[a.dataset.act]){ e.preventDefault(); if(a.disabled) return; a.disabled=true;
+    try{ await ACT[a.dataset.act](a.dataset,a); }catch(x){ if(x.status!==401) toast(x.message); } finally{ a.disabled=false; } }
+});
+document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-form]'); if(!f||!FORMS[f.dataset.form]) return; e.preventDefault();
+  const b=f.querySelector('[type=submit]'); if(b) b.disabled=true; err('');
+  try{ await FORMS[f.dataset.form](values(f),f); }catch(x){ err(x.message); } finally{ if(b) b.disabled=false; } });
+document.addEventListener('change',e=>{ const u=e.target.dataset.ui; if(!u) return;
+  if(u==='est'){ API.est=e.target.value; location.hash='#/'; App.enter(); return; }
+  UI[u]=e.target.value; App.reload(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeAll(); });
+$('#gSearch').addEventListener('keydown',e=>{ if(e.key==='Enter'&&App.can('students.view')){ UI.q=e.target.value.trim(); e.target.blur(); App.go('eleves'); } });
+window.addEventListener('hashchange',()=>App.route());
+App.start();

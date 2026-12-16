@@ -53,6 +53,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/countries").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
+                        // The web application itself (HTML, scripts, images): everything outside /api and /actuator.
+                        .requestMatchers(request -> {
+                            String path = request.getRequestURI();
+                            return !path.startsWith("/api/") && !path.startsWith("/actuator") && !path.startsWith("/v3/");
+                        }).permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(editionFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
