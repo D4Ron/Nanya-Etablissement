@@ -63,7 +63,7 @@ public class StaffController {
     public CreatedStaff create(@Valid @RequestBody StaffRequest request) {
         StaffPosition position = request.position() == null ? StaffPosition.TEACHER : request.position();
         Role role = position == StaffPosition.TEACHER ? Role.TEACHER : Role.STUDENT_AFFAIRS;
-        MemberController.AddResponse access = members.add(new MemberController.AddRequest(request.name(), request.email(), request.phone(), role));
+        MemberController.AddResponse access = members.add(new MemberController.AddRequest(request.name(), request.email(), request.phone(), role, null));
         UUID accountId = access.member().accountId();
         StaffProfile profile = staff.findByAccountId(accountId).orElseGet(StaffProfile::new);
         apply(profile, request, position);

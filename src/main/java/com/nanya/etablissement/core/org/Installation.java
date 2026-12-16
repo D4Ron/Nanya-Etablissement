@@ -13,7 +13,7 @@ import java.util.Set;
  *
  * <ul>
  *   <li>{@code nanya.edition}: ETABLISSEMENT (default; school, academics, finance, university,
- *   preschool) or SCHOOL (the NECE learning platform: content, tutor, offers).</li>
+ *   preschool, badges and access) or SCHOOL (the NECE learning platform: content, tutor, offers).</li>
  *   <li>{@code nanya.modules.add} / {@code nanya.modules.remove}: modules added to or taken
  *   out of the edition, comma-separated (e.g. {@code add=LEARNING,TUTOR}).</li>
  * </ul>
@@ -24,7 +24,7 @@ import java.util.Set;
 public class Installation {
 
     public enum Edition {
-        ETABLISSEMENT(EnumSet.of(ModuleKey.SCHOOL, ModuleKey.ACADEMICS, ModuleKey.FINANCE, ModuleKey.UNIVERSITY, ModuleKey.PRESCHOOL)),
+        ETABLISSEMENT(EnumSet.of(ModuleKey.SCHOOL, ModuleKey.ACADEMICS, ModuleKey.FINANCE, ModuleKey.UNIVERSITY, ModuleKey.PRESCHOOL, ModuleKey.ACCESS)),
         SCHOOL(EnumSet.of(ModuleKey.LEARNING, ModuleKey.TUTOR));
 
         private final Set<ModuleKey> modules;

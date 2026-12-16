@@ -14,6 +14,7 @@ public enum ModuleKey {
     FINANCE("Finances", "Frais, factures, échéanciers, paiements, impayés, rapprochement bancaire", Set.of("SCHOOL")),
     UNIVERSITY("Université (LMD)", "Facultés, filières, UE et crédits, semestres, jurys", Set.of("SCHOOL", "ACADEMICS")),
     PRESCHOOL("Préscolaire", "Suivi du développement et des compétences", Set.of("SCHOOL")),
+    ACCESS("Badges et contrôle d'accès", "Badges à QR code, scanners aux entrées, accès refusé aux élèves en retard de paiement (si activé)", Set.of("SCHOOL")),
 
     // NECE
     LEARNING("Contenus pédagogiques", "Catalogue, cours, leçons, exercices, évaluations en ligne, progression", Set.of()),

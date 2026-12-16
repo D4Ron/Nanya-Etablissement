@@ -24,20 +24,30 @@ const App = {
     }
     if(!this.list.length){ return this.showLogin("Ce compte n'est rattaché à aucun établissement. Contactez le secrétariat."); }
     this.E=this.list.find(e=>e.slug===API.est)||this.list[0]; API.est=this.E.slug;
-    const office=this.me.superAdmin||this.E.roles.some(r=>OFFICE.includes(r));
-    this.space=office?'office':this.E.roles.includes('TEACHER')?'teacher':'family';
+    // A person with several roles may have several spaces (a teacher who is also a parent...): the last one used is kept.
+    const sp=this.spaces(), saved=localStorage.getItem('nanya.space');
+    this.space=sp.includes(saved)?saved:sp[0];
     $('#login').classList.add('hide'); $('#public').hidden=true;
     $('#app').hidden=this.space==='family'; $('#family').hidden=this.space!=='family';
     document.body.className=this.space==='office'?'r-admin':this.space==='teacher'?'r-teacher':(this.E.roles.includes('PARENT')?'r-parent':this.uni?'r-univ':'r-lycee');
     const who=`${av(this.me.name)}<div><b>${esc(this.me.name)}</b><small>${esc(this.me.superAdmin&&!this.E.roles.length?'Administrateur du groupe':this.E.roles.map(r=>L.role[r]).join(', '))}</small></div>`;
     $('#meA').innerHTML=who; $('#meF').innerHTML=who;
-    $('#sbCtx').innerHTML=this.list.length>1?`<label>Établissement</label>${sel('est',this.list.map(e=>[e.slug,e.name]),this.E.slug)}`:`<b>${esc(this.E.name)}</b>${esc(L.kind[this.E.kind]||'')}`;
+    $('#gSearch').parentElement.style.visibility=this.can('students.view')?'':'hidden';
+    $('#sbCtx').innerHTML=(this.list.length>1?`<label>Établissement</label>${sel('est',this.list.map(e=>[e.slug,e.name]),this.E.slug)}`:`<b>${esc(this.E.name)}</b>${esc(L.kind[this.E.kind]||'')}`)+this.switcher();
     $('#sbFoot').innerHTML=`Nanya Établissement<br>${esc(this.E.name)}`;
     if(!location.hash||location.hash==='#'||location.hash==='#/') location.hash='#/'+this.home();
     else this.route();
     this.bell();
   },
-  home(){ return this.space==='office'?(this.can('dashboard.view')?'accueil':this.can('students.view')?'eleves':this.can('billing.view')?'caisse':'compte'):this.space==='teacher'?'jour':'f-accueil'; },
+  home(){ return this.space==='office'?(this.can('dashboard.view')?'accueil':this.can('students.view')?'eleves':this.can('billing.view')?'caisse':this.has('ACCESS')&&this.can('access.scan')?'controle':'compte'):this.space==='teacher'?'jour':'f-accueil'; },
+  spaces(){ const r=this.E.roles, s=[];
+    if(this.me.superAdmin||r.some(x=>OFFICE.includes(x))) s.push('office');
+    if(r.includes('TEACHER')) s.push('teacher');
+    if(r.includes('PARENT')||r.includes('STUDENT')) s.push('family');
+    return s.length?s:['family']; },
+  spaceName(s){ return {office:'Bureau',teacher:'Espace enseignant',family:this.E.roles.includes('PARENT')?'Espace parent':'Espace élève'}[s]; },
+  switcher(){ const sp=this.spaces(); if(sp.length<2) return '';
+    return `<div class="spaces"><label>Mon espace</label>${sp.map(x=>`<button class="${x===this.space?'on':''}" data-act="space" data-s="${x}">${esc(this.spaceName(x))}</button>`).join('')}</div>`; },
 
   nav(){
     const c=p=>this.can(p), m=k=>this.has(k);
@@ -47,7 +57,8 @@ const App = {
       ['Scolarité',[c('students.view')&&['eleves','Élèves','users'],c('admissions.manage')&&['admissions','Admissions','inbox'],c('students.manage')&&['import','Importer des élèves','up']]],
       ['Pédagogie',m('ACADEMICS')?[(c('curriculum.manage')||c('structure.view'))&&['programmes','Matières et programmes','book'],c('structure.view')&&['edt','Emplois du temps','cal'],(c('attendance.view')||c('attendance.record'))&&['presences','Présences','roll'],(c('grades.view')||c('grades.enter'))&&['notes','Notes','grade'],c('grades.view')&&['resultats','Résultats et bulletins','chart'],c('results.deliberate')&&['deliberations','Délibérations','check'],c('teachers.presence')&&['heures','Présence des enseignants','task'],m('PRESCHOOL')&&c('attendance.record')&&['competences','Préscolaire','star']]:[]],
       ['Université',m('UNIVERSITY')?[['universite','Facultés, filières, UE','grad'],c('university.jury')&&['jurys','Jurys de semestre','check']]:[]],
-      ['Finances',m('FINANCE')?[c('fees.manage')&&['frais','Frais et facturation','doc'],c('payments.record')&&['caisse','Caisse','money'],c('billing.view')&&['bordereaux','Bordereaux bancaires','inbox'],c('bank.reconcile')&&['releves','Relevés bancaires','book'],c('billing.view')&&['impayes','Impayés','bell'],c('finance.reports')&&['rapport','Rapport du jour','chart']]:[]],
+      ['Entrées',m('ACCESS')?[c('access.scan')&&['controle','Contrôle d’accès','lock'],(c('access.manage')||c('access.view'))&&['badges',c('access.manage')?'Badges et scanners':'Journal des passages','users']]:[]],
+      ['Finances',m('FINANCE')?[c('billing.view')&&['echeances','Échéances','cal'],c('fees.manage')&&['frais','Frais et facturation','doc'],c('payments.record')&&['caisse','Caisse','money'],c('billing.view')&&['bordereaux','Bordereaux bancaires','inbox'],c('bank.reconcile')&&['releves','Relevés bancaires','book'],c('billing.view')&&['impayes','Impayés','bell'],c('finance.reports')&&['rapport','Rapport du jour','chart']]:[]],
       ['Personnes',[c('staff.view')&&['personnel','Personnel','staff'],c('members.view')&&['comptes','Comptes et rôles','shield']]],
       ['Réglages',[c('structure.view')&&['structure','Années, classes, salles','build'],c('establishment.update')&&['etablissement','Établissement','home'],c('curriculum.manage')&&m('ACADEMICS')&&['bulletins','Modèle de bulletin','print'],c('members.manage')&&['annonces','Annonces','msg'],c('audit.view')&&['journal','Journal des actions','doc'],['compte','Mon compte','shield']]],
     ].map(([t,items])=>[t,items.filter(Boolean)]).filter(([,items])=>items.length);
@@ -67,7 +78,8 @@ const App = {
       const tabs=this.ftabs(), cur=tabs.some(t=>t[0]===k)?k:'f-accueil';
       $('#fTabs').innerHTML=tabs.map(([x,t])=>`<button class="f-tab ${x===cur?'on':''}" data-go="${x}">${t}</button>`).join('');
       $('#fNav').innerHTML=tabs.map(([x,t,i])=>`<button class="${x===cur?'on':''}" data-go="${x}">${ic(i)}${t}</button>`).join('');
-      $('#fSpace').textContent=this.E.roles.includes('PARENT')?'Espace parent':'Espace élève';
+      $('#fSpace').textContent=this.spaceName('family');
+      if(this.spaces().length>1) $('#fTabs').insertAdjacentHTML('beforeend',this.spaces().filter(x=>x!=='family').map(x=>`<button class="f-tab f-other" data-act="space" data-s="${x}">${esc(this.spaceName(x))}</button>`).join(''));
       return this.paint($('#fview'),k,args);
     }
     const nav=this.nav(), base=k.split('-')[0];
@@ -118,6 +130,7 @@ const App = {
     $('#notif').innerHTML=`<header><h3>Notifications</h3><button class="ibtn" data-close>${ic('x')}</button></header>${list.length?list.slice(0,30).map(n=>`<button class="nt ${n.read?'':'new'}" data-act="readNote" data-id="${n.id}"><time>${when(n.at)}</time><p><b>${esc(n.title)}</b></p>${n.message?`<small>${esc(n.message)}</small>`:''}</button>`).join(''):'<p class="muted" style="padding:16px">Aucune notification.</p>'}${list.some(n=>!n.read)?`<div style="padding:12px 16px">${btn('Tout marquer comme lu','btn-line','data-act="readAll"')}</div>`:''}`;
     openLayer('#notif'); },
 };
+ACT.space=d=>{ localStorage.setItem('nanya.space',d.s); closeAll(); history.replaceState(null,'',location.pathname); App.enter(); };
 ACT.readNote=async d=>{ await API.post(`/api/notifications/${d.id}/read`); App.bell(); App.openBell(); };
 ACT.readAll=async()=>{ await API.post('/api/notifications/read-all'); App.bell(); closeAll(); };
 

@@ -201,8 +201,22 @@ public class SchoolDemoSeeder implements ApplicationRunner {
         fee(year, troisieme, "Scolarité — 2e tranche", "50000", LocalDate.of(2027, 1, 15));
         fee(year, troisieme, "Scolarité — 3e tranche", "40000", LocalDate.of(2027, 4, 15));
         fee(year, cm2, "Scolarité — tranche unique", "90000", LocalDate.of(2026, 10, 15));
+        // Due a few days after the demo starts, so that the demo always shows a pupil in yellow.
+        fee(year, cm2, "Sortie pédagogique", "5000", LocalDate.now().plusDays(4));
         sortedEnrolments(c3).forEach(billing::invoiceFor);
         sortedEnrolments(ccm2).forEach(billing::invoiceFor);
+
+        // A mix of situations for the fee colours (AGBEKO and Kossi MENSAH stay unpaid: the tests pay for them).
+        java.util.Map<String, String> paid = java.util.Map.of("KOUMA", "85000", "SOSSOU", "175000", "LAWSON", "25000");
+        for (Enrolment e : sortedEnrolments(c3)) {
+            String amount = paid.get(e.getStudent().getLastName());
+            if (amount != null) {
+                billing.record(billing.invoiceFor(e), new BigDecimal(amount), com.nanya.etablissement.finance.PaymentMethod.CASH, null,
+                        "Famille " + e.getStudent().getLastName(), LocalDate.of(2026, 10, 10));
+            }
+        }
+        sortedEnrolments(ccm2).forEach(e -> billing.record(billing.invoiceFor(e), new BigDecimal("115000"),
+                com.nanya.etablissement.finance.PaymentMethod.MOBILE_MONEY, "TMONEY-88412", "Ama MENSAH", LocalDate.of(2026, 10, 12)));
     }
 
     private List<Enrolment> sortedEnrolments(SchoolClass c) {

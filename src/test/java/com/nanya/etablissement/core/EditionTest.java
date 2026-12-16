@@ -42,7 +42,7 @@ class EditionTest extends ApiTest {
 
         // Without ACADEMICS, the university track (which needs it) goes too.
         var small = new Installation(Installation.Edition.ETABLISSEMENT, "", "academics");
-        assertThat(small.modules()).containsExactlyInAnyOrder(ModuleKey.SCHOOL, ModuleKey.FINANCE, ModuleKey.PRESCHOOL);
+        assertThat(small.modules()).containsExactlyInAnyOrder(ModuleKey.SCHOOL, ModuleKey.FINANCE, ModuleKey.PRESCHOOL, ModuleKey.ACCESS);
         assertThat(new Installation(Installation.Edition.ETABLISSEMENT, "", "").learningPlatform()).isFalse();
     }
 }

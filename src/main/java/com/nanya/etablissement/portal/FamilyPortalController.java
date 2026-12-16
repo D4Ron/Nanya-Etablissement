@@ -61,6 +61,7 @@ public class FamilyPortalController {
     private final Invoices invoices;
     private final ReportController reports;
     private final OnlinePayments online;
+    private final com.nanya.etablissement.finance.FeeStanding standing;
     private final com.nanya.etablissement.core.org.EstablishmentRepository establishments;
 
     public record Child(UUID id, String name, String matricule, String className, UUID classId, UUID yearId) {
@@ -160,6 +161,20 @@ public class FamilyPortalController {
         boolean available = online.available(currency);
         return invoices.findByStudentIdOrderByIssuedOnDesc(check(id).getId()).stream().map(i -> new InvoiceLine(i.getId(), i.getNumber(),
                 i.getTotal(), i.getPaid(), i.balance(), i.overdue(LocalDate.now()), available && i.balance().signum() > 0)).toList();
+    }
+
+    /** Same colour as the office sees; the family sees its own amounts and dates. */
+    public record StandingLine(String level, String message, java.math.BigDecimal overdue, java.math.BigDecimal dueSoon,
+                               LocalDate nextDue, java.math.BigDecimal nextAmount, LocalDate waiverUntil, boolean accessAllowed) {
+    }
+
+    @Operation(summary = "Situation des frais de l'enfant : à jour (vert), échéance proche (jaune), en retard (rouge)")
+    @GetMapping("/children/{id}/standing")
+    @RequiresModule(ModuleKey.FINANCE)
+    public StandingLine standing(@PathVariable UUID id) {
+        var s = standing.of(check(id), LocalDate.now());
+        return new StandingLine(s.level().name(), s.message(), s.overdue(), s.dueSoon(), s.nextDue(), s.nextAmount(), s.waiverUntil(),
+                s.accessAllowed());
     }
 
     @Operation(summary = "Payer en ligne (Mobile Money) : renvoie l'adresse de la page de paiement")

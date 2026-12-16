@@ -66,7 +66,7 @@ const head = (kick,title,actions='') => `<header class="ph"><div><p class="kick"
 const panel = (title,meta,body,cls='',pb='pb') => `<section class="panel ${cls}"><header><h3>${title}</h3><small>${meta}</small></header><div class="${pb}">${body}</div></section>`;
 const fig = (lbl,val,d,unit,note='',meter) => `<div class="fig"><p class="lbl">${lbl}</p><p class="big"><span data-count="${val}" data-dec="${d}">0</span>${unit?`<small>${unit}</small>`:''}</p><p class="note">${note}</p>${meter!=null?`<div class="meter"><i style="width:${meter}%"></i></div>`:''}</div>`;
 const btn = (label,cls='btn-line',attr='',icon='') => `<button class="btn ${cls}" ${attr}>${icon?ic(icon):''}${label}</button>`;
-Object.assign(P,{bank:'<path d="M3 10 12 4l9 6M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18"/>',slip:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',layers:'<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>',clip:'<path d="M8 12.5 14.5 6a3 3 0 0 1 4.2 4.2L10 19a5 5 0 0 1-7-7l8-8"/>',play:'<path d="M7 5v14l11-7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',redo:'<path d="M4 12a8 8 0 1 1 3 6.2M4 20v-5h5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',warn:'<path d="M12 4 2 20h20zM12 10v4M12 17h.01"/>',route:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.500"/>'});
+Object.assign(P,{lock:'<path d="M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11M12 15v2"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/>',bank:'<path d="M3 10 12 4l9 6M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18"/>',slip:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',layers:'<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>',clip:'<path d="M8 12.5 14.5 6a3 3 0 0 1 4.2 4.2L10 19a5 5 0 0 1-7-7l8-8"/>',play:'<path d="M7 5v14l11-7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',redo:'<path d="M4 12a8 8 0 1 1 3 6.2M4 20v-5h5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',warn:'<path d="M12 4 2 20h20zM12 10v4M12 17h.01"/>',route:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.500"/>'});
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let STILL=false;   // true while a screen refreshes in place: no entrance animation
 
@@ -74,7 +74,7 @@ let STILL=false;   // true while a screen refreshes in place: no entrance animat
 const V = {};      // screens: V[name] = async (el, ...args) => void
 const ACT = {};    // buttons: <button data-act="name" data-...> → ACT[name](dataset, element)
 const UI = {};     // screen filters kept while moving around (class, period, year...)
-const OFFICE = ['DIRECTOR','ACADEMIC_OFFICER','HEAD_OF_DEPARTMENT','STUDENT_AFFAIRS','HR_OFFICER','QUALITY_OFFICER','BOARD_MEMBER','SECRETARY','ACCOUNTANT','CASHIER'];
+const OFFICE = ['DIRECTOR','ACADEMIC_OFFICER','HEAD_OF_DEPARTMENT','STUDENT_AFFAIRS','HR_OFFICER','QUALITY_OFFICER','BOARD_MEMBER','SECRETARY','ACCOUNTANT','CASHIER','GATEKEEPER'];
 
 /* ---------- Shared screen helpers (same as the demo) ---------- */
 const row = cells => `<tr>${cells}</tr>`;
@@ -108,7 +108,7 @@ const num = (v,d=2) => v===null||v===undefined?'—':Number(v).toLocaleString('f
 const WEEKDAYS=['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
 const hm = t => t?String(t).slice(0,5):'';
 const L = {
-  role:{DIRECTOR:'Direction',ACADEMIC_OFFICER:'Service académique',HEAD_OF_DEPARTMENT:'Chef de département',STUDENT_AFFAIRS:'Affaires estudiantines',HR_OFFICER:'Chargé du personnel',QUALITY_OFFICER:'Assurance qualité',BOARD_MEMBER:"Conseil d'administration",SECRETARY:'Secrétariat',ACCOUNTANT:'Comptabilité',CASHIER:'Caisse',TEACHER:'Enseignant',PARENT:'Parent',STUDENT:'Élève ou étudiant'},
+  role:{DIRECTOR:'Direction',ACADEMIC_OFFICER:'Service académique',HEAD_OF_DEPARTMENT:'Chef de département',STUDENT_AFFAIRS:'Affaires estudiantines',HR_OFFICER:'Chargé du personnel',QUALITY_OFFICER:'Assurance qualité',BOARD_MEMBER:"Conseil d'administration",SECRETARY:'Secrétariat',ACCOUNTANT:'Comptabilité',CASHIER:'Caisse',GATEKEEPER:'Accueil et contrôle d’accès',TEACHER:'Enseignant',PARENT:'Parent',STUDENT:'Élève ou étudiant'},
   cycle:{PRESCHOOL:'Préscolaire',PRIMARY:'Primaire',LOWER_SECONDARY:'Collège',UPPER_SECONDARY:'Lycée',UNIVERSITY:'Université',PROFESSIONAL:'Formation professionnelle'},
   period:{TRIMESTER:'Trimestres',SEMESTER:'Semestres'},
   room:{CLASSROOM:'Salle de classe',LABORATORY:'Laboratoire',AMPHITHEATRE:'Amphithéâtre',COMPUTER_ROOM:'Salle informatique',LIBRARY:'Bibliothèque',SPORTS_FIELD:'Terrain de sport',OTHER:'Autre'},
@@ -128,6 +128,9 @@ const L = {
   skillD:{LANGUAGE:'Langage',MOTOR:'Motricité',SOCIAL:'Vivre ensemble',DISCOVERY:'Découverte du monde',ARTS:'Arts'},
   skillL:{ACQUIRED:'Acquis',IN_PROGRESS:'En cours',NOT_YET:'Non acquis'},
   kind:{SCHOOL:'École',UNIVERSITY:'Université'},
+  fee:{GREEN:'À jour',YELLOW:'Échéance proche',RED:'En retard'},
 };
+/* Fee standing colour: green fine, yellow due soon, red late. */
+const feeSt = lvl => st({GREEN:'ok',YELLOW:'warn',RED:'bad'}[lvl]||'mute', L.fee[lvl]||'—');
 const enumOpts = map => Object.entries(map);
 const lab = (map,k) => map[k]||k||'—';

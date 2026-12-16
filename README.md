@@ -1,41 +1,58 @@
-# Nanya Platform
+# Nanya Établissement
 
-One modular backend for **Nanya Établissement** (school and university management) and the
-four **NECE** platforms (Nanya School, Langues, Success, University). Establishments switch
-on the modules they need. Architecture and module map: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+School and university management for groups of establishments in several countries
+(Togo, Burundi): preschool to university, pupils and families, staff, timetables, roll call,
+marks and report cards, LMD juries, fees, cash desk, bank slips, online payment, SMS.
 
-Spring Boot 4.2 (Java 17), Spring Security + JWT, JPA / Hibernate 7, Flyway, PostgreSQL
-(H2 in development and tests).
+One modular Spring Boot application: the API and the web application are served by the same
+server. Each establishment switches on the modules it needs. Architecture:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Run it
+| For | Document |
+|---|---|
+| Installing it on a VPS | [docs/Nanya-Etablissement-Installation.pdf](docs/Nanya-Etablissement-Installation.pdf) |
+| Using it (direction, secretariat, teachers, families...) | [docs/Nanya-Etablissement-Manuel-utilisateur.pdf](docs/Nanya-Etablissement-Manuel-utilisateur.pdf) |
+| Moving from the Laravel version | [docs/REPLACEMENT.md](docs/REPLACEMENT.md) |
+| Trying it without installing anything | https://nanya-etablissement.vercel.app (static demo, fictitious data, `demo/`) |
+
+The two PDFs are generated: edit `docs/build-installation-pdf.py` or
+`docs/build-user-manual-pdf.py`, then run it (`pip install reportlab`).
+
+Spring Boot 4.2 (Java 17), Spring Security + JWT, JPA / Hibernate 7, Flyway, PostgreSQL 16
+(H2 in development and tests). The web application (`web/`) is plain HTML, CSS and
+JavaScript, with no build step; Maven copies it into the jar.
+
+## Run it on a development machine
 
 ```powershell
-./mvnw spring-boot:run
+.\dev.cmd
 ```
 
-API on http://localhost:8080, documentation on http://localhost:8080/swagger-ui.html.
-The `dev` profile uses an in-memory database with demo data: establishments `tokoin`
-(school, Togo, XOF) and `bujumbura` (university, Burundi, BIF), accounts `*@nanya.test`,
-password `password`:
+Opens on http://localhost:8080 (or `PORT`). `dev.cmd` runs the `dev` profile: an in-memory
+database with demo data, the web application read straight from `web/` (reload the page
+after an edit), Swagger on `/swagger-ui.html`. It also clears a machine-wide
+`SPRING_DATASOURCE_URL`, which would otherwise override the database settings.
 
-- Établissement: `admin@`, `direction@`, `secretariat@`, `comptabilite@`, `k.amouzou@`,
-  `parent@`, `direction.bujumbura@`, `academique.bujumbura@`; `kossi@` is a pupil of tokoin
-  (opens Nanya School through his school).
-- NECE: `apprenant@` (learner with no subscription), `editeur@` (content editor),
-  `support@`, `recruteur@`, `partenaire@` (partner university).
+Demo establishments: `tokoin` (school, Togo, XOF) and `bujumbura` (university, Burundi,
+BIF). Accounts `*@nanya.test`, password `password`: `admin@` (group administrator),
+`direction@`, `secretariat@`, `comptabilite@`, `k.amouzou@` (teacher), `parent@`,
+`accueil@` (gate desk and parent: two roles, two spaces), `direction.bujumbura@`,
+`academique.bujumbura@`. In `tokoin` every pupil has a badge, and the demo payments give
+each fee colour: green, yellow (a fee due in four days) and red.
 
-Learners can also sign up themselves: `POST /api/auth/signup/learner`. In `dev`, online
-payments go through a sandbox that approves everything.
+## Web application
 
-The AI tutor stays off (it answers with a polite message) until a Claude API key is given:
-`ANTHROPIC_API_KEY` in the environment, or `nanya.tutor.anthropic-api-key`. The model is
-`nanya.tutor.model` (default `claude-opus-5-5`).
+`web/index.html` loads, in order: `js/ui.js` (helpers, French labels, screen registries),
+`js/api.js` (calls, token, establishment header), `js/office.js` (staff: pupils, admissions,
+structure, staff, accounts), `js/classroom.js` (programmes, timetables, roll call, marks,
+report cards, teacher space), `js/finance.js` (including fee deadlines and colours),
+`js/family.js` (parents and pupils), `js/access.js` (badges, scanners, gate desk),
+`js/public.js` (online pre-registration, family sign-up), `js/app.js` (sign-in, menus
+by permission and module, routing). Styles: `styles.css` (shared with the demo) and `app.css`.
 
-> If your machine has a global `SPRING_DATASOURCE_URL` variable, it overrides these settings.
-> Clear it in the terminal first (`$env:SPRING_DATASOURCE_URL = $null`). The tests are protected.
-
-Production profile: `SPRING_PROFILES_ACTIVE=prod` with `DB_URL`, `DB_USERNAME`,
-`DB_PASSWORD`, `JWT_SECRET` (32 bytes or more), `CORS_ORIGINS`.
+A screen is a function in `V`, a button an entry in `ACT`, a menu item an entry in `OFFICE`
+with the permission and module it needs. Menus only show what the caller's role allows; the
+server checks again on every call.
 
 ## Calling the API
 
@@ -49,24 +66,22 @@ Production profile: `SPRING_PROFILES_ACTIVE=prod` with `DB_URL`, `DB_USERNAME`,
 ## Tests
 
 ```powershell
-./mvnw test
+.\mvnw test
 ```
 
-They go through the HTTP API on the demo data (33 tests):
+39 tests through the HTTP API on the demo data: sign-in by e-mail or phone, attempt limit,
+permissions per role, module switches enforced by the server, editions, audit log without
+secrets, separation of establishments; enrolment with a parent, roll call texting the family,
+teacher scope, marks published to families only, report-card PDF, timetable clashes, desk,
+bank-slip and online payments, arrears, university jury and transcript, online
+pre-registration, family sign-up by SMS code, spreadsheet import, privacy export; fee
+colours, waivers and reminders, badges refused at the gate when fees are late and blocking
+is on, fixed scanners with their own key, people with several roles.
 
-- core: sign-in by e-mail or local phone number, attempt limit, permissions per role and
-  establishment, module switches enforced by the server, audit log without secrets,
-  separation of establishments.
-- school day: enrolment with a parent, roll call texting the family, teacher scope, published
-  marks only for families, report-card PDF, timetable clashes, desk / bank / Mobile Money
-  payments, arrears, university jury and transcript, online pre-registration, family SMS
-  signup, spreadsheet import, privacy export.
-- NECE: locked and free content, a pupil opening Nanya School through the school, buying with
-  Mobile Money, level test to verifiable certificate, timed mock exam to revision plan,
-  orientation to ranked opportunities and recruiter search, partner programme to co-signed
-  certificate, parent links, establishment buying modules, tutor and support, teacher
-  marking of free answers, the notification bell and announcements, tracking an online
-  application.
+## Deploy
+
+`Dockerfile` builds the application; `deploy/` runs it with PostgreSQL, Caddy (HTTPS) and
+nightly backups copied off the server. Steps: the installation guide above.
 
 ## Adding a module
 
@@ -76,3 +91,4 @@ They go through the HTTP API on the demo data (33 tests):
 4. Its controllers carry `@RequiresModule(ModuleKey.X)` and `@PreAuthorize("hasAuthority('...')")`.
 5. Its tables come in a new Flyway migration `V<n>__<module>.sql`.
 6. Mark entities `@Audited` when changes must be traced.
+7. Its screens go in `web/js`, with menu entries naming the permission and module.

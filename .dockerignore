@@ -1,0 +1,10 @@
+target
+data
+demo
+docs
+deploy
+.git
+.idea
+.vscode
+*.iml
+.env

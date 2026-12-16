@@ -118,8 +118,11 @@ public class EstablishmentController {
         e.setKind(request.kind());
         e.setCity(request.city());
         e.setMatriculePrefix(request.matriculePrefix());
-        // Without a choice, a new establishment gets what the installation offers.
-        e.setModulesWithDependencies(request.modules() == null ? installation.modules() : offered(request.modules()));
+        // Without a choice, a new establishment gets what the installation offers, except badges and
+        // access control, which need hardware and are switched on deliberately.
+        e.setModulesWithDependencies(request.modules() == null
+                ? installation.modules().stream().filter(m -> m != ModuleKey.ACCESS).collect(java.util.stream.Collectors.toSet())
+                : offered(request.modules()));
         return dto(establishments.save(e));
     }
 

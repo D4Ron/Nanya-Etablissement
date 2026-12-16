@@ -50,6 +50,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/signup/**").permitAll()
                         .requestMatchers("/api/public/**", "/api/payments/webhooks/**").permitAll()
+                        // Gate scanners: authenticated by their own device key, checked by DeviceScanController.
+                        .requestMatchers(HttpMethod.POST, "/api/access/device/scan").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/countries").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()

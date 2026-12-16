@@ -57,4 +57,17 @@ public final class FinanceRepos {
 
         boolean existsByBankAndReferenceKey(String bank, String key);
     }
+
+    public interface SettingsRepo extends JpaRepository<FinanceSettings, UUID> {
+        Optional<FinanceSettings> findFirstBy();
+    }
+
+    public interface Waivers extends JpaRepository<FeeWaiver, UUID> {
+        List<FeeWaiver> findByStudentIdAndUntilOnGreaterThanEqualOrderByUntilOnDesc(UUID studentId, LocalDate on);
+
+        @EntityGraph(attributePaths = "student")
+        List<FeeWaiver> findByUntilOnGreaterThanEqual(LocalDate on);
+
+        List<FeeWaiver> findByStudentId(UUID studentId);
+    }
 }

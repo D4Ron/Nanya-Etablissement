@@ -44,7 +44,7 @@ public class DemoSeeder implements ApplicationRunner {
         SchoolGroup group = groups.save(new SchoolGroup("Groupe Nanya"));
 
         Establishment tokoin = establishment(group, "TG", "Groupe Scolaire Nanya — Tokoin", "Nanya Tokoin", "tokoin", EstablishmentKind.SCHOOL, "Lomé", "NY",
-                Set.of(ModuleKey.SCHOOL, ModuleKey.ACADEMICS, ModuleKey.FINANCE, ModuleKey.PRESCHOOL, ModuleKey.LEARNING));
+                Set.of(ModuleKey.SCHOOL, ModuleKey.ACADEMICS, ModuleKey.FINANCE, ModuleKey.PRESCHOOL, ModuleKey.ACCESS, ModuleKey.LEARNING));
         Establishment bujumbura = establishment(group, "BI", "Université Nanya de Bujumbura", "UN Bujumbura", "bujumbura", EstablishmentKind.UNIVERSITY, "Bujumbura", "NB",
                 Set.of(ModuleKey.SCHOOL, ModuleKey.ACADEMICS, ModuleKey.FINANCE, ModuleKey.UNIVERSITY));
 
@@ -57,6 +57,10 @@ public class DemoSeeder implements ApplicationRunner {
         member(account("Mawuena Amouzou", "comptabilite@nanya.test", null), tokoin, Role.ACCOUNTANT);
         member(account("Kokou Amouzou", "k.amouzou@nanya.test", null), tokoin, Role.TEACHER);
         member(account("Ama Mensah", "parent@nanya.test", "+22891234567"), tokoin, Role.PARENT);
+        // Two roles: works at the reception (scans badges) and is the father of Komla ADJAVON.
+        Account kodjo = account("Kodjo Adjavon", "accueil@nanya.test", "+22890445566");
+        member(kodjo, tokoin, Role.GATEKEEPER);
+        member(kodjo, tokoin, Role.PARENT);
         member(account("Jean-Paul Bizimana", "direction.bujumbura@nanya.test", null), bujumbura, Role.DIRECTOR);
         member(account("Service académique", "academique.bujumbura@nanya.test", null), bujumbura, Role.ACADEMIC_OFFICER);
 

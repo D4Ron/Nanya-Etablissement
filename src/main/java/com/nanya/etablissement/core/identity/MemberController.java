@@ -3,6 +3,7 @@ package com.nanya.etablissement.core.identity;
 import com.nanya.etablissement.core.auth.AuthenticatedAccount;
 import com.nanya.etablissement.core.common.BadRequestException;
 import com.nanya.etablissement.core.common.NotFoundException;
+import com.nanya.etablissement.core.common.ForbiddenException;
 import com.nanya.etablissement.core.common.Phone;
 import com.nanya.etablissement.core.org.Establishment;
 import com.nanya.etablissement.core.org.EstablishmentRepository;
@@ -47,11 +48,22 @@ public class MemberController {
         }
     }
 
-    public record AddRequest(@NotBlank String name, @Email String email, String phone, @NotNull Role role) {
+    /** One role ({@code role}) or several ({@code roles}): a person can hold several roles here. */
+    public record AddRequest(@NotBlank String name, @Email String email, String phone, Role role, java.util.Set<Role> roles) {
+        java.util.Set<Role> all() {
+            java.util.Set<Role> set = java.util.EnumSet.noneOf(Role.class);
+            if (role != null) {
+                set.add(role);
+            }
+            if (roles != null) {
+                set.addAll(roles);
+            }
+            return set;
+        }
     }
 
     /** temporaryPassword is only set when a new account was created: hand it over in person. */
-    public record AddResponse(MemberDto member, boolean accountCreated, String temporaryPassword) {
+    public record AddResponse(MemberDto member, List<MemberDto> members, boolean accountCreated, String temporaryPassword) {
     }
 
     @GetMapping
@@ -70,6 +82,9 @@ public class MemberController {
         Establishment establishment = establishments.findById(TenantContext.require().id()).orElseThrow();
         String email = request.email() == null || request.email().isBlank() ? null : request.email().trim().toLowerCase();
         String phone = Phone.normalize(request.phone(), establishment.getCountry().getPhonePrefix());
+        if (request.all().isEmpty()) {
+            throw new BadRequestException("Choisissez au moins un rôle.");
+        }
         if (email == null && phone == null) {
             throw new BadRequestException("Indiquez un e-mail ou un numéro de téléphone.");
         }
@@ -91,14 +106,17 @@ public class MemberController {
             account = accounts.save(account);
         }
 
-        Membership membership = memberships.findByAccountIdAndEstablishmentIdAndRole(account.getId(), establishment.getId(), request.role())
-                .orElseGet(() -> new Membership(null, establishment, request.role()));
-        if (membership.getAccount() == null) {
-            membership.setAccount(account);
+        List<MemberDto> added = new java.util.ArrayList<>();
+        for (Role role : request.all()) {
+            Membership membership = memberships.findByAccountIdAndEstablishmentIdAndRole(account.getId(), establishment.getId(), role)
+                    .orElseGet(() -> new Membership(null, establishment, role));
+            if (membership.getAccount() == null) {
+                membership.setAccount(account);
+            }
+            membership.setActive(true);
+            added.add(MemberDto.from(memberships.save(membership)));
         }
-        membership.setActive(true);
-        membership = memberships.save(membership);
-        return new AddResponse(MemberDto.from(membership), existing.isEmpty(), temporaryPassword);
+        return new AddResponse(added.get(0), added, existing.isEmpty(), temporaryPassword);
     }
 
     @Operation(summary = "Retirer un accès (le compte reste, l'historique aussi)")
@@ -113,6 +131,26 @@ public class MemberController {
             throw new BadRequestException("Vous ne pouvez pas retirer votre propre accès de direction.");
         }
         membership.setActive(false);
+    }
+
+    public record ResetResponse(String name, String temporaryPassword) {
+    }
+
+    @Operation(summary = "Mot de passe oublié : nouveau mot de passe provisoire, à remettre en main propre")
+    @PostMapping("/{id}/reset-password")
+    @Transactional
+    @PreAuthorize("hasAuthority('members.manage')")
+    public ResetResponse resetPassword(@PathVariable UUID id) {
+        Membership membership = memberships.findByIdAndEstablishmentId(id, TenantContext.require().id())
+                .orElseThrow(() -> new NotFoundException("Accès introuvable"));
+        Account account = membership.getAccount();
+        if (account.isSuperAdmin() && !AuthenticatedAccount.require().superAdmin()) {
+            throw new ForbiddenException("Seul un administrateur du groupe peut changer ce mot de passe.");
+        }
+        String temporaryPassword = temporaryPassword();
+        account.setPasswordHash(encoder.encode(temporaryPassword));
+        account.setMustChangePassword(true);
+        return new ResetResponse(account.getName(), temporaryPassword);
     }
 
     /** For modules that create a person's access then attach their own file to the account. */

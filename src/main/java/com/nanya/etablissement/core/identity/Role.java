@@ -15,6 +15,8 @@ public enum Role {
     SECRETARY("Secrétariat", true),
     ACCOUNTANT("Comptabilité", true),
     CASHIER("Caisse", true),
+    /** Reception or gate staff: scans badges, nothing else. */
+    GATEKEEPER("Accueil et contrôle d'accès", true),
     TEACHER("Enseignant", false),
     PARENT("Parent", false),
     STUDENT("Élève ou étudiant", false);
