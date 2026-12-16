@@ -41,7 +41,7 @@ class CoreApiTest extends ApiTest {
                 .andExpect(jsonPath("$.establishments[0].slug").value("tokoin"))
                 .andExpect(jsonPath("$.establishments[0].currencyCode").value("XOF"))
                 .andExpect(jsonPath("$.establishments[0].roles", contains("DIRECTOR")))
-                .andExpect(jsonPath("$.establishments[0].modules", hasItems("SCHOOL", "FINANCE", "LEARNING")))
+                .andExpect(jsonPath("$.establishments[0].modules", hasItems("SCHOOL", "FINANCE", "PRESCHOOL")))
                 .andExpect(jsonPath("$.establishments[0].permissions", hasItem("members.manage")));
     }
 

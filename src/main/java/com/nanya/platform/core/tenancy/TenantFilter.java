@@ -38,9 +38,11 @@ public class TenantFilter extends OncePerRequestFilter {
     private final MembershipRepository memberships;
     private final PermissionRegistry permissions;
     private final ObjectMapper json;
+    private final com.nanya.platform.core.org.Installation installation;
 
     public TenantFilter(EstablishmentRepository establishments, MembershipRepository memberships,
-                        PermissionRegistry permissions, ObjectMapper json) {
+                        PermissionRegistry permissions, ObjectMapper json, com.nanya.platform.core.org.Installation installation) {
+        this.installation = installation;
         this.establishments = establishments;
         this.memberships = memberships;
         this.permissions = permissions;
@@ -75,7 +77,7 @@ public class TenantFilter extends OncePerRequestFilter {
                     return;
                 }
                 Establishment e = establishment.get();
-                TenantContext.set(new CurrentTenant(e.getId(), e.getSlug(), e.getCountry().getCode(), Set.copyOf(e.getModules()), roles));
+                TenantContext.set(new CurrentTenant(e.getId(), e.getSlug(), e.getCountry().getCode(), Set.copyOf(installation.visible(e.getModules())), roles));
 
                 List<GrantedAuthority> authorities = new ArrayList<>();
                 Set<String> granted = account.superAdmin() ? permissions.all().keySet() : permissions.forRoles(roles);

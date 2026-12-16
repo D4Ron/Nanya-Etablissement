@@ -11,7 +11,10 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 /** Refuses requests to a module that is switched off for the establishment. */
 @Component
+@lombok.RequiredArgsConstructor
 public class ModuleGuard implements HandlerInterceptor {
+
+    private final com.nanya.platform.core.org.Installation installation;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -24,6 +27,9 @@ public class ModuleGuard implements HandlerInterceptor {
         }
         if (required == null) {
             return true;
+        }
+        if (!installation.offers(required.value())) {
+            throw new com.nanya.platform.core.common.NotFoundException("Introuvable");
         }
         CurrentTenant tenant = TenantContext.current()
                 .orElseThrow(() -> new BadRequestException(new TenantContext.NoTenantException().getMessage()));

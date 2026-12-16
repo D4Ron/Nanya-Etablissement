@@ -37,9 +37,11 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt, AccountRepository accounts,
                                                    EstablishmentRepository establishments, MembershipRepository memberships,
-                                                   PermissionRegistry permissions, ObjectMapper json) throws Exception {
+                                                   PermissionRegistry permissions, ObjectMapper json,
+                                                   com.nanya.platform.core.org.Installation installation) throws Exception {
         var jwtFilter = new JwtAuthenticationFilter(jwt, accounts);
-        var tenantFilter = new TenantFilter(establishments, memberships, permissions, json);
+        var tenantFilter = new TenantFilter(establishments, memberships, permissions, json, installation);
+        var editionFilter = new com.nanya.platform.core.org.EditionFilter(installation, json);
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(c -> c.configurationSource(corsConfigurationSource()))
@@ -52,6 +54,7 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated())
+                .addFilterBefore(editionFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(tenantFilter, JwtAuthenticationFilter.class);
         return http.build();

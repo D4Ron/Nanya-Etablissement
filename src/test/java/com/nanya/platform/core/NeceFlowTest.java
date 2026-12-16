@@ -15,7 +15,11 @@ import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** The four NECE platforms through the API: one account, offers, Mobile Money, quizzes, certificates. */
+/**
+ * The four NECE platforms through the API: one account, offers, Mobile Money, quizzes, certificates.
+ * Runs as an Établissement installation extended with the learning modules.
+ */
+@org.springframework.test.context.TestPropertySource(properties = "nanya.modules.add=LEARNING,TUTOR")
 class NeceFlowTest extends ApiTest {
 
     /** A fresh learner for each test, signed up through the public endpoint. */

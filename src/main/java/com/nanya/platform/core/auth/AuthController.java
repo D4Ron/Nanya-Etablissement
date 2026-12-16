@@ -25,6 +25,8 @@ import java.util.*;
 @RequiredArgsConstructor
 public class AuthController {
 
+    private final com.nanya.platform.core.org.Installation installation;
+
     private final AuthService auth;
     private final AccountRepository accounts;
     private final JwtService jwt;
@@ -81,7 +83,7 @@ public class AuthController {
             Set<Role> roles = new TreeSet<>();
             list.forEach(m -> roles.add(m.getRole()));
             access.add(new EstablishmentAccess(e.getId(), e.getSlug(), e.getName(), e.getKind().name(), e.getCountry().getCode(),
-                    e.getCountry().getCurrencyCode(), new TreeSet<>(e.getModules()), roles, permissions.forRoles(roles)));
+                    e.getCountry().getCurrencyCode(), new TreeSet<>(installation.visible(e.getModules())), roles, permissions.forRoles(roles)));
         });
         return new Me(account.getId(), account.getName(), account.getEmail(), account.getPhone(), account.isSuperAdmin(),
                 account.isMustChangePassword(), access);

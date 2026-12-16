@@ -33,6 +33,7 @@ public class EstablishmentController {
     private final CountryRepository countries;
     private final MembershipRepository memberships;
     private final AuditService audit;
+    private final Installation installation;
 
     public record ModuleDto(ModuleKey key, String label, String description, Set<ModuleKey> requires) {
     }
@@ -40,10 +41,10 @@ public class EstablishmentController {
     public record EstablishmentDto(UUID id, String slug, String name, String shortName, EstablishmentKind kind,
                                    String countryCode, String currencyCode, String city, String address, String phone,
                                    String email, boolean active, Set<ModuleKey> modules) {
-        static EstablishmentDto from(Establishment e) {
+        static EstablishmentDto from(Establishment e, Set<ModuleKey> modules) {
             return new EstablishmentDto(e.getId(), e.getSlug(), e.getName(), e.getShortName(), e.getKind(),
                     e.getCountry().getCode(), e.getCountry().getCurrencyCode(), e.getCity(), e.getAddress(), e.getPhone(),
-                    e.getEmail(), e.isActive(), new TreeSet<>(e.getModules()));
+                    e.getEmail(), e.isActive(), new TreeSet<>(modules));
         }
     }
 
@@ -58,7 +59,8 @@ public class EstablishmentController {
     @Operation(summary = "Les modules qui existent, avec leurs dépendances")
     @GetMapping("/modules")
     public List<ModuleDto> modules() {
-        return Arrays.stream(ModuleKey.values()).map(m -> new ModuleDto(m, m.label(), m.description(), m.requires())).toList();
+        return Arrays.stream(ModuleKey.values()).filter(installation::offers)
+                .map(m -> new ModuleDto(m, m.label(), m.description(), m.requires())).toList();
     }
 
     @Operation(summary = "Les établissements du compte (tous pour l'administrateur du groupe)")
@@ -67,11 +69,11 @@ public class EstablishmentController {
     public List<EstablishmentDto> list() {
         AuthenticatedAccount caller = AuthenticatedAccount.require();
         if (caller.superAdmin()) {
-            return establishments.findAll().stream().map(EstablishmentDto::from).toList();
+            return establishments.findAll().stream().map(this::dto).toList();
         }
         Map<UUID, EstablishmentDto> mine = new LinkedHashMap<>();
         for (Membership m : memberships.findByAccountIdAndActiveTrue(caller.id())) {
-            mine.putIfAbsent(m.getEstablishment().getId(), EstablishmentDto.from(m.getEstablishment()));
+            mine.putIfAbsent(m.getEstablishment().getId(), dto(m.getEstablishment()));
         }
         return List.copyOf(mine.values());
     }
@@ -81,7 +83,7 @@ public class EstablishmentController {
     @Transactional(readOnly = true)
     @PreAuthorize("hasAuthority('establishment.view')")
     public EstablishmentDto current() {
-        return EstablishmentDto.from(currentEntity());
+        return dto(currentEntity());
     }
 
     @PutMapping("/current")
@@ -95,7 +97,7 @@ public class EstablishmentController {
         e.setAddress(request.address());
         e.setPhone(request.phone());
         e.setEmail(request.email());
-        return EstablishmentDto.from(e);
+        return dto(e);
     }
 
     @Operation(summary = "Créer un établissement (administrateur du groupe)")
@@ -116,8 +118,9 @@ public class EstablishmentController {
         e.setKind(request.kind());
         e.setCity(request.city());
         e.setMatriculePrefix(request.matriculePrefix());
-        e.setModulesWithDependencies(request.modules() == null ? Set.of() : request.modules());
-        return EstablishmentDto.from(establishments.save(e));
+        // Without a choice, a new establishment gets what the installation offers.
+        e.setModulesWithDependencies(request.modules() == null ? installation.modules() : offered(request.modules()));
+        return dto(establishments.save(e));
     }
 
     @Operation(summary = "Activer ou désactiver des modules (administrateur du groupe)")
@@ -127,10 +130,23 @@ public class EstablishmentController {
     public EstablishmentDto setModules(@PathVariable String slug, @RequestBody Set<ModuleKey> modules) {
         Establishment e = establishments.findBySlug(slug).orElseThrow(() -> new NotFoundException("Établissement introuvable"));
         Set<ModuleKey> before = new TreeSet<>(e.getModules());
-        e.setModulesWithDependencies(modules);
+        e.setModulesWithDependencies(offered(modules));
         audit.record(e.getId(), "updated", "Establishment", e.getId().toString(),
                 Map.of("modules", List.of(before, new TreeSet<>(e.getModules()))));
-        return EstablishmentDto.from(e);
+        return dto(e);
+    }
+
+    private EstablishmentDto dto(Establishment e) {
+        return EstablishmentDto.from(e, installation.visible(e.getModules()));
+    }
+
+    private Set<ModuleKey> offered(Set<ModuleKey> wanted) {
+        for (ModuleKey m : wanted) {
+            if (!installation.offers(m)) {
+                throw new BadRequestException("Module inconnu : " + m);
+            }
+        }
+        return wanted;
     }
 
     private Establishment currentEntity() {

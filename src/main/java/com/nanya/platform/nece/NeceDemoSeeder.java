@@ -33,6 +33,7 @@ import java.util.Set;
 @ConditionalOnProperty(name = "nanya.seed.demo", havingValue = "true")
 public class NeceDemoSeeder implements ApplicationRunner {
 
+    private final com.nanya.platform.core.org.Installation installation;
     private final AccountRepository accounts;
     private final MembershipRepository memberships;
     private final EstablishmentRepository establishments;
@@ -53,7 +54,7 @@ public class NeceDemoSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (subjects.count() > 0) {
+        if (!installation.learningPlatform() || subjects.count() > 0) {
             return;
         }
         Account editor = account("Équipe éditoriale NECE", "editeur@nanya.test", null, PlatformRole.CONTENT_EDITOR);
