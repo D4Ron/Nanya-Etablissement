@@ -70,7 +70,7 @@ They go through the HTTP API on the demo data (33 tests):
 
 ## Adding a module
 
-1. A package `com.nanya.platform.<module>`.
+1. A package `com.nanya.etablissement.<module>`.
 2. Its entities extend `TenantOwned` when they belong to an establishment.
 3. A `PermissionContributor` declares its permissions and the roles that get them.
 4. Its controllers carry `@RequiresModule(ModuleKey.X)` and `@PreAuthorize("hasAuthority('...')")`.

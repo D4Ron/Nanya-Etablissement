@@ -1,0 +1,130 @@
+package com.nanya.etablissement.core.identity;
+
+import com.nanya.etablissement.core.auth.AuthenticatedAccount;
+import com.nanya.etablissement.core.common.BadRequestException;
+import com.nanya.etablissement.core.common.NotFoundException;
+import com.nanya.etablissement.core.common.Phone;
+import com.nanya.etablissement.core.org.Establishment;
+import com.nanya.etablissement.core.org.EstablishmentRepository;
+import com.nanya.etablissement.core.tenancy.TenantContext;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.SecureRandom;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Who has access to the current establishment, with which role. */
+@Tag(name = "Accès du personnel")
+@RestController
+@RequestMapping("/api/members")
+@RequiredArgsConstructor
+public class MemberController {
+
+    private static final String ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final MembershipRepository memberships;
+    private final AccountRepository accounts;
+    private final EstablishmentRepository establishments;
+    private final PasswordEncoder encoder;
+
+    public record MemberDto(UUID id, UUID accountId, String name, String email, String phone, Role role, String roleLabel, boolean active) {
+        static MemberDto from(Membership m) {
+            Account a = m.getAccount();
+            return new MemberDto(m.getId(), a.getId(), a.getName(), a.getEmail(), a.getPhone(), m.getRole(), m.getRole().label(), m.isActive());
+        }
+    }
+
+    public record AddRequest(@NotBlank String name, @Email String email, String phone, @NotNull Role role) {
+    }
+
+    /** temporaryPassword is only set when a new account was created: hand it over in person. */
+    public record AddResponse(MemberDto member, boolean accountCreated, String temporaryPassword) {
+    }
+
+    @GetMapping
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('members.view')")
+    public List<MemberDto> list() {
+        return memberships.findByEstablishmentIdOrderByAccountNameAsc(TenantContext.require().id()).stream().map(MemberDto::from).toList();
+    }
+
+    @Operation(summary = "Donner un rôle à une personne (crée son compte si elle n'en a pas)")
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    @PreAuthorize("hasAuthority('members.manage')")
+    public AddResponse add(@Valid @RequestBody AddRequest request) {
+        Establishment establishment = establishments.findById(TenantContext.require().id()).orElseThrow();
+        String email = request.email() == null || request.email().isBlank() ? null : request.email().trim().toLowerCase();
+        String phone = Phone.normalize(request.phone(), establishment.getCountry().getPhonePrefix());
+        if (email == null && phone == null) {
+            throw new BadRequestException("Indiquez un e-mail ou un numéro de téléphone.");
+        }
+        if (phone != null && !Phone.isPlausible(phone)) {
+            throw new BadRequestException("Numéro de téléphone invalide.");
+        }
+
+        Optional<Account> existing = Optional.ofNullable(email).flatMap(accounts::findByEmailIgnoreCase)
+                .or(() -> Optional.ofNullable(phone).flatMap(accounts::findByPhone));
+        String temporaryPassword = null;
+        Account account;
+        if (existing.isPresent()) {
+            account = existing.get();
+        } else {
+            account = new Account(request.name().trim(), email, phone);
+            temporaryPassword = temporaryPassword();
+            account.setPasswordHash(encoder.encode(temporaryPassword));
+            account.setMustChangePassword(true);
+            account = accounts.save(account);
+        }
+
+        Membership membership = memberships.findByAccountIdAndEstablishmentIdAndRole(account.getId(), establishment.getId(), request.role())
+                .orElseGet(() -> new Membership(null, establishment, request.role()));
+        if (membership.getAccount() == null) {
+            membership.setAccount(account);
+        }
+        membership.setActive(true);
+        membership = memberships.save(membership);
+        return new AddResponse(MemberDto.from(membership), existing.isEmpty(), temporaryPassword);
+    }
+
+    @Operation(summary = "Retirer un accès (le compte reste, l'historique aussi)")
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    @PreAuthorize("hasAuthority('members.manage')")
+    public void revoke(@PathVariable UUID id) {
+        Membership membership = memberships.findByIdAndEstablishmentId(id, TenantContext.require().id())
+                .orElseThrow(() -> new NotFoundException("Accès introuvable"));
+        if (membership.getAccount().getId().equals(AuthenticatedAccount.require().id()) && membership.getRole() == Role.DIRECTOR) {
+            throw new BadRequestException("Vous ne pouvez pas retirer votre propre accès de direction.");
+        }
+        membership.setActive(false);
+    }
+
+    /** For modules that create a person's access then attach their own file to the account. */
+    public Account account(UUID id) {
+        return accounts.findById(id).orElseThrow();
+    }
+
+    private static String temporaryPassword() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 10; i++) {
+            sb.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+        }
+        return sb.toString();
+    }
+}

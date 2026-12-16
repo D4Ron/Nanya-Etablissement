@@ -1,4 +1,4 @@
-/* Talks to the platform API. The token and the chosen establishment are kept in the browser. */
+/* Talks to the server API. The token and the chosen establishment are kept in the browser. */
 'use strict';
 const API = {
   get token(){ return localStorage.getItem('nanya.token'); },

@@ -14,7 +14,7 @@ things several times:
 
 1. **One deployable application, cut into modules** (a modular monolith). One database,
    one login, one deployment on the VPS. A module is a Java package under
-   `com.nanya.platform.<module>`; modules talk to each other through public services
+   `com.nanya.etablissement.<module>`; modules talk to each other through public services
    and events, never through each other's tables.
 2. **Modules are switched on per establishment.** A primary school can run *School
    administration + Academics + Finance*; a university adds *University*; a group can add

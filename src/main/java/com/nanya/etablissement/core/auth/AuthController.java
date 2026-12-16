@@ -1,0 +1,91 @@
+package com.nanya.etablissement.core.auth;
+
+import com.nanya.etablissement.core.identity.Account;
+import com.nanya.etablissement.core.identity.AccountRepository;
+import com.nanya.etablissement.core.identity.Membership;
+import com.nanya.etablissement.core.identity.MembershipRepository;
+import com.nanya.etablissement.core.identity.PermissionRegistry;
+import com.nanya.etablissement.core.identity.Role;
+import com.nanya.etablissement.core.org.Establishment;
+import com.nanya.etablissement.core.org.ModuleKey;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+
+@Tag(name = "Connexion et compte")
+@RestController
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final com.nanya.etablissement.core.org.Installation installation;
+
+    private final AuthService auth;
+    private final AccountRepository accounts;
+    private final JwtService jwt;
+    private final MembershipRepository memberships;
+    private final PermissionRegistry permissions;
+
+    public record LoginRequest(@NotBlank String identifier, @NotBlank String password) {
+    }
+
+    public record EstablishmentAccess(UUID id, String slug, String name, String kind, String countryCode,
+                                      String currencyCode, Set<ModuleKey> modules, Set<Role> roles, Set<String> permissions) {
+    }
+
+    public record Me(UUID id, String name, String email, String phone, boolean superAdmin, boolean mustChangePassword,
+                     List<EstablishmentAccess> establishments) {
+    }
+
+    public record LoginResponse(String token, String tokenType, long expiresInMs, Me account) {
+    }
+
+    public record PasswordChange(@NotBlank String currentPassword, @NotBlank @Size(min = 8, message = "8 caractères au moins") String newPassword) {
+    }
+
+    @Operation(summary = "Connexion avec un e-mail ou un numéro de téléphone")
+    @PostMapping("/api/auth/login")
+    @Transactional
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        Account account = auth.login(request.identifier(), request.password());
+        return new LoginResponse(jwt.issue(account.getId()), "Bearer", jwt.expirationMs(), me(account));
+    }
+
+    @Operation(summary = "Le compte connecté, ses établissements, ses rôles et les modules activés")
+    @GetMapping("/api/me")
+    @Transactional(readOnly = true)
+    public Me me() {
+        return me(accounts.findById(AuthenticatedAccount.require().id()).orElseThrow());
+    }
+
+    @Operation(summary = "Changer son mot de passe")
+    @PostMapping("/api/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@Valid @RequestBody PasswordChange request) {
+        auth.changePassword(AuthenticatedAccount.require(), request.currentPassword(), request.newPassword());
+    }
+
+    private Me me(Account account) {
+        Map<UUID, List<Membership>> byEstablishment = new LinkedHashMap<>();
+        for (Membership m : memberships.findByAccountIdAndActiveTrue(account.getId())) {
+            byEstablishment.computeIfAbsent(m.getEstablishment().getId(), k -> new ArrayList<>()).add(m);
+        }
+        List<EstablishmentAccess> access = new ArrayList<>();
+        byEstablishment.values().forEach(list -> {
+            Establishment e = list.get(0).getEstablishment();
+            Set<Role> roles = new TreeSet<>();
+            list.forEach(m -> roles.add(m.getRole()));
+            access.add(new EstablishmentAccess(e.getId(), e.getSlug(), e.getName(), e.getKind().name(), e.getCountry().getCode(),
+                    e.getCountry().getCurrencyCode(), new TreeSet<>(installation.visible(e.getModules())), roles, permissions.forRoles(roles)));
+        });
+        return new Me(account.getId(), account.getName(), account.getEmail(), account.getPhone(), account.isSuperAdmin(),
+                account.isMustChangePassword(), access);
+    }
+}
