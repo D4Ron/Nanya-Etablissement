@@ -1,7 +1,7 @@
 /* Pages without sign-in: online pre-registration (with tracking) and the family access creation by SMS code. */
 'use strict';
 const Pub = {
-  shell(body){ $('#login').classList.add('hide'); $('#app').hidden=true; $('#family').hidden=true; const p=$('#public'); p.hidden=false;
+  shell(body){ $('#login').classList.add('hide'); $('#home').hidden=true; $('#app').hidden=true; $('#family').hidden=true; const p=$('#public'); p.hidden=false;
     p.innerHTML=`<div class="pub"><a class="lg-mast" href="#/" style="text-decoration:none;color:inherit"><img src="img/brand/nece-on-light.png" alt="NECE" width="38" height="36"><span>NANYA ÉTABLISSEMENT</span></a>${body}</div>`; },
   async route(){ const parts=location.hash.slice(2).split('/');
     if(parts[0]==='acces-famille') return this.family();
