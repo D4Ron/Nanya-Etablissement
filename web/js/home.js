@@ -1,5 +1,8 @@
 /* Landing page, shown before sign-in: what the application does, for whom, and how to get in. */
 'use strict';
+const PHONE={tel:'+22893749566',label:'+228 93 74 95 66'}, MAIL='info@nanya-nece.com';
+const PHONE_IC='<svg class="i" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>';
+const MAIL_IC='<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
 const Home = {
   show(){
     $('#login').classList.add('hide'); $('#app').hidden=true; $('#family').hidden=true; $('#public').hidden=true;
@@ -30,7 +33,7 @@ const Home = {
     h.innerHTML=`
     <header class="hm-bar"><div class="hm-in">
       <a class="hm-brand" href="#/"><img src="img/brand/nece-on-light.png" alt="" width="34" height="32"><span>NANYA ÉTABLISSEMENT</span></a>
-      <nav class="hm-nav"><a href="#hm-features">Fonctionnalités</a><a href="#hm-people">Pour qui</a><a href="#hm-steps">Comment ça marche</a></nav>
+      <nav class="hm-nav"><a href="#hm-features">Fonctionnalités</a><a href="#hm-people">Pour qui</a><a href="#hm-steps">Comment ça marche</a><a href="#hm-contact">Contact</a></nav>
       <a class="btn btn-ink" href="#/connexion">Se connecter</a>
     </div></header>
 
@@ -39,7 +42,7 @@ const Home = {
         <p class="hm-eyebrow">Gestion scolaire et universitaire</p>
         <h1>Toute la vie de l’école, <em>du premier jour de maternelle</em> jusqu’au jury de licence.</h1>
         <p class="hm-lead">Un seul outil pour la direction, le secrétariat, la comptabilité, les enseignants et les familles. Chacun y retrouve ce qui le concerne.</p>
-        <div class="hm-cta"><a class="btn btn-ink btn-lg" href="#/connexion">Se connecter</a><a class="btn btn-line btn-lg" href="#/acces-famille">Je suis parent : créer mon accès</a></div>
+        <div class="hm-cta"><a class="btn btn-ink btn-lg" href="#/connexion">Se connecter</a><a class="btn btn-line btn-lg" href="#hm-contact">Nous contacter</a></div>
       </div>
       <div class="hm-pics" aria-hidden="true"><div class="ph-a"></div><div class="ph-b"></div><div class="ph-c"></div></div>
     </div></section>
@@ -69,13 +72,18 @@ const Home = {
       <ol class="hm-steps">${steps.map(([t,d],i)=>`<li><b>${i+1}</b><h3>${t}</h3><p>${d}</p></li>`).join('')}</ol>
     </div></section>
 
-    <section class="hm-end"><div class="hm-in">
-      <h2>Vous avez déjà un accès ?</h2>
-      <div class="hm-cta"><a class="btn btn-ink btn-lg" href="#/connexion">Se connecter</a><a class="btn btn-line btn-lg" href="#/acces-famille">Créer mon accès parent</a></div>
+    <section class="hm-end" id="hm-contact"><div class="hm-in">
+      <h2>Votre établissement est intéressé ?</h2>
+      <p class="hm-end-lead">Parlons de vos besoins : une démonstration, les modules adaptés à votre école, la mise en place.</p>
+      <div class="hm-contacts">
+        <a class="hm-contact" href="tel:${PHONE.tel}"><span class="hm-ic">${PHONE_IC}</span><span><small>Appelez-nous</small><b>${PHONE.label}</b></span></a>
+        <a class="hm-contact" href="mailto:${MAIL}?subject=${encodeURIComponent('Demande d’information : Nanya Établissement')}"><span class="hm-ic">${MAIL_IC}</span><span><small>Écrivez-nous</small><b>${MAIL}</b></span></a>
+      </div>
+      <p class="hm-end-acc">Vous avez déjà un accès ? <a href="#/connexion">Se connecter</a> · Parent : <a href="#/acces-famille">créer mon accès</a></p>
       <p class="muted">Mot de passe oublié ou pré-inscription : adressez-vous au secrétariat de votre établissement.</p>
     </div></section>
 
-    <footer class="hm-foot"><div class="hm-in"><span>Nanya Établissement</span><span>Togo · Burundi</span></div></footer>`;
+    <footer class="hm-foot"><div class="hm-in"><span>Nanya Établissement</span><span>Togo · Burundi</span><span><a href="tel:${PHONE.tel}">${PHONE.label}</a> · <a href="mailto:${MAIL}">${MAIL}</a></span></div></footer>`;
 
     this.animate(h);
     // In-page links scroll without touching the router.
@@ -86,7 +94,7 @@ const Home = {
   /** Scroll effects: elements rise into view, figures count up, photos drift, the bar settles. */
   animate(h){
     const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const groups=['.hm-sec h2','.hm-sub','.hm-grid article','.hm-people>div','.hm-steps li','.hm-stats>.hm-in>div','.hm-cycles li','.hm-end h2','.hm-end .hm-cta','.hm-end p'];
+    const groups=['.hm-sec h2','.hm-sub','.hm-grid article','.hm-people>div','.hm-steps li','.hm-stats>.hm-in>div','.hm-cycles li','.hm-end h2','.hm-end-lead','.hm-contact','.hm-end p:not(.hm-end-lead)'];
     groups.forEach(sel=>h.querySelectorAll(sel).forEach((el,i)=>{ el.classList.add('rv'); el.style.setProperty('--i',[...el.parentElement.children].indexOf(el)); }));
     const count=el=>{ const n=+el.dataset.count; if(calm){ el.textContent=n; return; } const t0=performance.now(), d=900;
       const step=t=>{ const k=Math.min(1,(t-t0)/d); el.textContent=Math.round(n*(1-Math.pow(1-k,3))); if(k<1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
