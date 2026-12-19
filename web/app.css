@@ -281,3 +281,17 @@ pre.code{background:#f6f7f9;border:1px solid var(--line);border-radius:8px;paddi
 @keyframes hmMark{to{background-size:100% 100%}}
 @media (max-width:900px){.hm-stats .hm-in{grid-template-columns:1fr 1fr}.hm-steps::before{display:none}}
 @media (prefers-reduced-motion:reduce){.hm-copy>*,.hm-pics>div{animation:none;opacity:1}.rv{opacity:1;transform:none;transition:none}.hm-hero h1 em{animation:none;background:none}.hm-steps::before{transform:none;transition:none}}
+
+/* ---------- Landing page: contact ---------- */
+.hm-end-lead{color:rgba(255,255,255,.78);font-size:16px;margin:12px auto 0;max-width:560px}
+.hm-contacts{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin:30px 0 26px}
+.hm-contact{display:flex;align-items:center;gap:14px;min-width:280px;padding:16px 22px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.04);color:#fff;text-decoration:none;text-align:left;transition:opacity .7s,transform .7s cubic-bezier(.2,.7,.2,1),background .25s,border-color .25s}
+.hm-contact.in:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.4);transform:translateY(-3px);transition-delay:0s}
+.hm-contact .hm-ic{margin:0;background:var(--act);color:#fff;flex:none}
+.hm-contact small{display:block;font-size:12px;color:rgba(255,255,255,.6);margin-bottom:2px}
+.hm-contact b{font-size:17px;font-weight:600;letter-spacing:.01em}
+.hm-end-acc{color:rgba(255,255,255,.8);font-size:14px;margin-bottom:8px}
+.hm-end-acc a{color:#fff;text-underline-offset:3px}
+.hm-foot .hm-in{flex-wrap:wrap}
+.hm-foot a{color:var(--ink-2);text-decoration:none}.hm-foot a:hover{color:var(--act)}
+@media (max-width:600px){.hm-contact{min-width:0;width:100%}}
