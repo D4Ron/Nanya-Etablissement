@@ -175,7 +175,9 @@ pre.code{background:#f6f7f9;border:1px solid var(--line);border-radius:8px;paddi
 
 /* Install as an app */
 .lg-install{margin-top:6px}
-.sb-install{display:flex;margin:0 0 10px -6px;font-size:13px}
 ol.steps{margin:6px 0 16px;padding-left:20px;line-height:1.6}
 ol.steps li{margin:4px 0}
 .chip{white-space:nowrap}
+.tb-install{gap:7px;padding:7px 12px;font-size:13px}
+.tb-install[hidden]{display:none}
+@media (max-width:700px){.tb-install{padding:7px}.tb-install span{display:none}}

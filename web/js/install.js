@@ -36,6 +36,10 @@ ACT.install = async () => {
     ${btn('Compris', 'btn-ink btn-lg', 'data-close')}</div>`);
 };
 
+// The top-bar buttons are in the page from the start; show them unless the app is already installed.
+Install.refresh();
+matchMedia('(display-mode: standalone)').addEventListener?.('change', () => Install.refresh());
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }

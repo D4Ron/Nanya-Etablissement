@@ -34,7 +34,7 @@ const App = {
     $('#meA').innerHTML=who; $('#meF').innerHTML=who;
     $('#gSearch').parentElement.style.visibility=this.can('students.view')?'':'hidden';
     $('#sbCtx').innerHTML=(this.list.length>1?`<label>Établissement</label>${sel('est',this.list.map(e=>[e.slug,e.name]),this.E.slug)}`:`<b>${esc(this.E.name)}</b>${esc(L.kind[this.E.kind]||'')}`)+this.switcher();
-    $('#sbFoot').innerHTML=`${Install.button('btn-text sb-install')}Nanya Établissement<br>${esc(this.E.name)}`;
+    $('#sbFoot').innerHTML=`Nanya Établissement<br>${esc(this.E.name)}`;
     if(!location.hash||location.hash==='#'||location.hash==='#/') location.hash='#/'+this.home();
     else this.route();
     this.bell();
