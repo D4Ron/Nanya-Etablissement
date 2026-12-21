@@ -71,8 +71,8 @@ story.append(table([
     ["Nom de domaine", "Par exemple ecole.example.tg, avec un enregistrement DNS <b>A</b> vers l'adresse IP du "
                        "serveur (et AAAA si le serveur a une IPv6). Il doit exister <b>avant</b> le premier démarrage."],
     ["Ports entrants", "22 (SSH), 80 et 443 en TCP, 443 en UDP (HTTP/3). Rien d'autre : la base n'est pas exposée."],
-    ["Accès sortants", "HTTPS vers Let's Encrypt, Docker Hub, Maven Central (construction), la passerelle SMS et FedaPay."],
-    ["Comptes de l'école", "Passerelle SMS (nom d'expéditeur NANYA), compte FedaPay pour le paiement en ligne au Togo, "
+    ["Accès sortants", "HTTPS vers Let's Encrypt, Docker Hub, Maven Central (construction), la passerelle SMS, FedaPay (Togo), iHela ou Dalapay (Burundi)."],
+    ["Comptes de l'école", "Passerelle SMS (nom d'expéditeur NANYA), compte FedaPay (Togo) ou iHela / Dalapay (Burundi) pour le paiement en ligne, "
                            "stockage externe pour les sauvegardes. Chacun est facultatif au démarrage."],
 ], [105, CONTENT_W - 105]))
 story.append(callout(
@@ -186,7 +186,8 @@ story.append(callout(
     "Passerelle avec un autre format",
     "Si le fournisseur choisi attend d'autres noms de champs ou une autre authentification, il faut une petite "
     "adaptation dans le code (classe Gateways) : à demander au développeur avant de signer avec ce fournisseur."))
-story.append(P("7.2 Paiement en ligne (FedaPay, Togo)", "h3"))
+story.append(P("7.2 Paiement en ligne (FedaPay au Togo ; iHela ou Dalapay au Burundi)", "h3"))
+story.append(P("<b>Togo (XOF) : FedaPay, Mobile Money.</b>"))
 story += steps([
     f"Créez le compte FedaPay et prenez les clés <b>sandbox</b> ; {C('NANYA_FEDAPAY_ENVIRONMENT=sandbox')}.",
     f"Dans FedaPay, ajoutez un webhook vers {C('https://ecole.example.tg/api/payments/webhooks/fedapay')} et "
@@ -195,13 +196,43 @@ story += steps([
     "FedaPay : le paiement et le reçu doivent apparaître sur la facture.",
     f"Alors seulement, clés <b>live</b> et {C('NANYA_FEDAPAY_ENVIRONMENT=live')}.",
 ])
+story.append(P("<b>Burundi (BIF) : iHela ou Dalapay (Lumicash).</b>"))
 story.append(P(
-    "Un paiement n'est enregistré qu'après confirmation par FedaPay : la page de retour seule ne peut rien "
-    "enregistrer. Le Burundi (BIF) n'a pas encore de fournisseur : les parents y paient à la caisse ou à la banque."))
+    "Aucun opérateur burundais (Lumicash, Ecocash) ne publie d'API ouverte aux écoles : il faut passer soit par "
+    "<b>iHela</b>, passerelle burundaise (compte iHela du parent et banques partenaires), soit par <b>Dalapay</b>, "
+    "agrégateur qui envoie la demande de paiement sur le téléphone Lumicash du parent. Les deux demandent un contrat "
+    "marchand. Remplissez les clés d'<b>un seul</b> des deux ; si les deux sont remplies, iHela est proposé."))
+story.append(table([
+    ["", "iHela", "Dalapay (Lumicash)"],
+    ["Le parent paie avec", "Son compte iHela ou sa banque partenaire, sur la page iHela ou dans l'application.",
+     "Lumicash : SMS de demande, puis validation par *163# et le code secret."],
+    ["Clés (.env)", f"{C('NANYA_IHELA_CLIENT_ID')}, {C('NANYA_IHELA_CLIENT_SECRET')}, {C('NANYA_IHELA_ENVIRONMENT')} (test ou live)",
+     f"{C('NANYA_DALAPAY_PUBLIC_ID')}, {C('NANYA_DALAPAY_MERCHANT_ID')}, {C('NANYA_DALAPAY_SECRET_KEY')}, "
+     f"{C('NANYA_DALAPAY_PROVIDER_ID')} (2195 = Lumicash, 14 = simulateur)"],
+    ["Avis de paiement", f"Adresse à donner à iHela : voir sous le tableau ; CLE est {C('NANYA_IHELA_WEBHOOK_KEY')} "
+     "(openssl rand -hex 24).",
+     "Rien à faire : l'adresse est envoyée avec chaque paiement ; les avis sont signés avec la clé secrète."],
+    ["Montants", "Selon le contrat iHela.", "1 000 à 1 000 000 FBu par paiement (barème Dalapay)."],
+], [80, (CONTENT_W - 80) / 2, (CONTENT_W - 80) / 2]))
+story.append(P(f"Adresse des avis iHela : {C('https://ecole.example.bi/api/payments/webhooks/ihela/CLE')}"))
+story += steps([
+    "Signez avec le fournisseur et demandez les clés de test (iHela : environnement test ; Dalapay : simulateur, "
+    f"{C('NANYA_DALAPAY_PROVIDER_ID=14')}).",
+    f"Remplissez les réglages ci-dessus, {C('docker compose up -d')}, puis payez une petite facture depuis un "
+    "compte parent d'un établissement au Burundi.",
+    "Passez aux clés de production (iHela : environnement live et accès VPN demandé par iHela ; Dalapay : "
+    f"{C('NANYA_DALAPAY_PROVIDER_ID=2195')}), puis faites un vrai paiement de 1 000 FBu.",
+])
+story.append(P(
+    "Un paiement n'est enregistré qu'après confirmation par le fournisseur : la page de retour seule ne peut rien "
+    "enregistrer, et chaque avis reçu est revérifié auprès du fournisseur avant le reçu. Un avis reçu deux fois ne "
+    "crée qu'un reçu. Sans clés, le bouton « Payer » n'apparaît pas : les parents paient à la caisse ou à la banque."))
 story.append(callout(
-    "À tester en sandbox avant tout usage réel",
-    "L'intégration FedaPay n'a pas encore été essayée contre le vrai service. L'étape 3 ci-dessus est obligatoire "
-    "avant de passer en live."))
+    "À tester avant tout usage réel",
+    "Les intégrations FedaPay, iHela et Dalapay suivent la documentation des fournisseurs mais n'ont pas encore été "
+    "essayées contre leurs vrais services. Le paiement de test ci-dessus est obligatoire avant d'ouvrir le paiement "
+    "aux parents. iHela ne publie pas le format de ses avis : si un paiement reste « en attente », l'espace famille "
+    "le revérifie auprès d'iHela quand le parent rouvre la page."))
 
 story.append(P("7.3 Scanners de badges (optionnel)", "h3"))
 story.append(P(
@@ -288,7 +319,7 @@ story.append(table([
     ["SMS", "Créer l'accès d'un parent de test : le code arrive par SMS."],
     ["Sauvegardes", "Après une nuit : fichiers dans deploy/backups et dans le stockage externe."],
     ["Restauration", "Une restauration faite une fois, sur une autre machine."],
-    ["Paiement en ligne", "Un paiement sandbox de bout en bout (si FedaPay est utilisé)."],
+    ["Paiement en ligne", "Un paiement de test de bout en bout (si FedaPay, iHela ou Dalapay est utilisé)."],
     ["Badges", "Si le module est utilisé : une carte imprimée passe au lecteur de l'accueil et au scanner fixe."],
     ["Surveillance", "/actuator/health ajouté à un service d'alerte."],
 ], [110, CONTENT_W - 110]))
@@ -308,6 +339,10 @@ story.append(table([
     ["<b>NANYA_FEDAPAY_SECRET_KEY</b>", "Paiement en ligne.", "Vide : pas de paiement en ligne."],
     ["<b>NANYA_FEDAPAY_WEBHOOK_SECRET</b>", "Vérifie les avis de FedaPay.", "Celui du webhook (chap. 7.2)."],
     ["<b>NANYA_FEDAPAY_ENVIRONMENT</b>", "sandbox ou live.", "sandbox, puis live après le test."],
+    ["<b>NANYA_IHELA_CLIENT_ID</b> / <b>NANYA_IHELA_CLIENT_SECRET</b>", "Paiement en ligne au Burundi par iHela.", "Vides : pas d'iHela (chap. 7.2)."],
+    ["<b>NANYA_IHELA_ENVIRONMENT</b> / <b>NANYA_IHELA_WEBHOOK_KEY</b>", "test ou live ; clé de l'adresse des avis.", "test, puis live ; openssl rand -hex 24."],
+    ["<b>NANYA_DALAPAY_PUBLIC_ID</b> / <b>_MERCHANT_ID</b> / <b>_SECRET_KEY</b>", "Paiement Lumicash au Burundi par Dalapay.", "Vides : pas de Dalapay (chap. 7.2)."],
+    ["<b>NANYA_DALAPAY_PROVIDER_ID</b>", "Opérateur chez Dalapay.", "14 (simulateur) pour l'essai, puis 2195 (Lumicash)."],
     ["<b>BACKUP_HOUR</b> / <b>BACKUP_KEEP_DAYS</b>", "Heure (UTC) et durée des sauvegardes.", "2 et 14."],
     ["<b>RCLONE_CONFIG_OFFSITE_*</b>, <b>OFFSITE_PATH</b>", "Stockage externe des sauvegardes.", "Voir l'exemple dans .env.example."],
 ], [170, 135, CONTENT_W - 305]))
