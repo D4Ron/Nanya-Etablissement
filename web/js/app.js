@@ -11,8 +11,8 @@ const App = {
 
   async start(){
     if(location.hash.startsWith('#/inscription/')||location.hash.startsWith('#/acces-famille')) return Pub.route();
-    if(!API.token) return this.showLogin();
-    try{ this.me=await API.get('/api/me',{noEst:true}); }catch{ return this.showLogin(); }
+    if(!API.token) return location.hash==='#/connexion'?this.showLogin():Home.show();
+    try{ this.me=await API.get('/api/me',{noEst:true}); }catch{ return location.hash==='#/connexion'?this.showLogin():Home.show(); }
     if(this.me.mustChangePassword) return this.showPasswordChange(true);
     await this.enter();
   },
@@ -27,7 +27,7 @@ const App = {
     // A person with several roles may have several spaces (a teacher who is also a parent...): the last one used is kept.
     const sp=this.spaces(), saved=localStorage.getItem('nanya.space');
     this.space=sp.includes(saved)?saved:sp[0];
-    $('#login').classList.add('hide'); $('#public').hidden=true;
+    $('#login').classList.add('hide'); $('#public').hidden=true; $('#home').hidden=true;
     $('#app').hidden=this.space==='family'; $('#family').hidden=this.space!=='family';
     document.body.className=this.space==='office'?'r-admin':this.space==='teacher'?'r-teacher':(this.E.roles.includes('PARENT')?'r-parent':this.uni?'r-univ':'r-lycee');
     const who=`${av(this.me.name)}<div><b>${esc(this.me.name)}</b><small>${esc(this.who())}</small></div>`;
@@ -35,7 +35,7 @@ const App = {
     $('#gSearch').parentElement.style.visibility=this.can('students.view')?'':'hidden';
     $('#sbCtx').innerHTML=(this.list.length>1?`<label>Établissement</label>${sel('est',this.list.map(e=>[e.slug,e.name]),this.E.slug)}`:`<b>${esc(this.E.name)}</b>${esc(L.kind[this.E.kind]||'')}`)+this.switcher();
     $('#sbFoot').innerHTML=`Nanya Établissement<br>${esc(this.E.name)}`;
-    if(!location.hash||location.hash==='#'||location.hash==='#/') location.hash='#/'+this.home();
+    if(!location.hash||location.hash==='#'||location.hash==='#/'||location.hash==='#/connexion') location.hash='#/'+this.home();
     else this.route();
     this.bell();
   },
@@ -104,8 +104,9 @@ const App = {
 
   /* ---------- Sign-in ---------- */
   showLogin(msg=''){
-    this.me=null; $('#app').hidden=true; $('#family').hidden=true; $('#public').hidden=true; $('#login').classList.remove('hide');
-    $('#lgPane').innerHTML=`<form id="lgForm" autocomplete="on" style="display:contents">
+    this.me=null; $('#app').hidden=true; $('#family').hidden=true; $('#public').hidden=true; $('#home').hidden=true; $('#login').classList.remove('hide');
+    $('#lgPane').innerHTML=`<form id="lgForm" autocomplete="on">
+      <a class="lg-back" href="#/">← Retour à l’accueil</a>
       <div><h3>Connexion</h3><p class="sub">Avec votre e-mail ou votre numéro de téléphone.</p></div>
       <div class="field"><label for="lgId">Identifiant</label><input id="lgId" name="identifier" autocomplete="username" required></div>
       <div class="field"><label for="lgPw">Mot de passe</label><input id="lgPw" name="password" type="password" autocomplete="current-password" required></div>
@@ -122,14 +123,14 @@ const App = {
     $('#lgId').focus();
   },
   showPasswordChange(first){
-    $('#login').classList.remove('hide'); $('#app').hidden=true; $('#family').hidden=true;
-    $('#lgPane').innerHTML=`<form id="pwForm" style="display:contents"><div><h3>${first?'Choisissez votre mot de passe':'Changer de mot de passe'}</h3><p class="sub">${first?'Le mot de passe reçu est provisoire. Choisissez le vôtre (8 caractères au moins).':''}</p></div>
+    $('#login').classList.remove('hide'); $('#app').hidden=true; $('#family').hidden=true; $('#home').hidden=true;
+    $('#lgPane').innerHTML=`<form id="pwForm"><div><h3>${first?'Choisissez votre mot de passe':'Changer de mot de passe'}</h3><p class="sub">${first?'Le mot de passe reçu est provisoire. Choisissez le vôtre (8 caractères au moins).':''}</p></div>
       <div class="field"><label>Mot de passe actuel</label><input name="currentPassword" type="password" required></div>
       <div class="field"><label>Nouveau mot de passe</label><input name="newPassword" type="password" minlength="8" required></div>
       <p class="lg-msg" id="lgMsg"></p><button class="btn btn-ink btn-lg" type="submit">Enregistrer</button></form>`;
     $('#pwForm').addEventListener('submit',async e=>{ e.preventDefault(); try{ await API.post('/api/me/password',values(e.target),{noEst:true}); this.me=await API.get('/api/me',{noEst:true}); toast('Mot de passe enregistré'); await this.enter(); }catch(x){ $('#lgMsg').textContent=x.message; } });
   },
-  signOut(msg){ API.token=null; this.me=null; this.E=null; history.replaceState(null,'',location.pathname); this.showLogin(msg||''); },
+  signOut(msg){ API.token=null; this.me=null; this.E=null; history.replaceState(null,'',location.pathname+'#/connexion'); this.showLogin(msg||''); },
 
   /* ---------- Notifications ---------- */
   async bell(){ try{ const n=(await API.get('/api/notifications/unread-count')).count; $$('[data-bell] .dot').forEach(d=>{ d.hidden=!n; d.textContent=n>9?'9+':n; }); }catch{} },

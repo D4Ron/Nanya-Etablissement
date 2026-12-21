@@ -4,7 +4,7 @@
   "description": "Gestion scolaire et universitaire : élèves, notes, présences, finances, espace des familles.",
   "lang": "fr",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/#/connexion",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
