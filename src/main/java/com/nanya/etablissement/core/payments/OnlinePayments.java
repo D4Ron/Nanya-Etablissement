@@ -3,7 +3,11 @@ package com.nanya.etablissement.core.payments;
 import com.nanya.etablissement.core.common.BadRequestException;
 import com.nanya.etablissement.core.common.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +30,11 @@ public class OnlinePayments {
         List<OnlinePayment> findByStatus(String status);
 
         Optional<OnlinePayment> findFirstByPurposeAndPurposeIdOrderByCreatedAtDesc(String purpose, UUID purposeId);
+
+        /** Row lock: two webhooks for one payment (providers retry) credit it only once. */
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select p from OnlinePayment p where p.id = :id")
+        Optional<OnlinePayment> lockById(@Param("id") UUID id);
     }
 
     public record Request(UUID establishmentId, String purpose, UUID purposeId, UUID accountId, BigDecimal amount, String currency,
@@ -72,7 +81,7 @@ public class OnlinePayments {
     /** Asks the provider and credits the purpose if approved. Safe to call many times. */
     @Transactional
     public OnlinePayment refresh(UUID id) {
-        OnlinePayment p = payments.findById(id).orElseThrow(() -> new NotFoundException("Paiement introuvable"));
+        OnlinePayment p = payments.lockById(id).orElseThrow(() -> new NotFoundException("Paiement introuvable"));
         if (p.isApplied() || p.getProviderReference() == null) {
             return p;
         }
@@ -80,7 +89,7 @@ public class OnlinePayments {
         if (provider == null) {
             return p;
         }
-        p.setStatus(provider.status(p.getProviderReference()));
+        p.setStatus(provider.status(p));
         if ("approved".equals(p.getStatus())) {
             handlers.get(p.getPurpose()).approved(p);
             p.setApplied(true);

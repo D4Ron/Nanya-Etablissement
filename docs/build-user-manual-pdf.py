@@ -339,8 +339,11 @@ story += bullets([
 ])
 story.append(P("8.5 Paiement en ligne des parents", "h3"))
 story.append(P(
-    "Quand il est activé (Togo, Mobile Money), le parent paie depuis son espace. Le paiement apparaît tout seul "
-    "sur la facture, avec son reçu, <b>seulement quand l'opérateur l'a confirmé</b>. Rien à saisir à la caisse."))
+    "Quand il est activé, le parent paie depuis son espace : au Togo par Mobile Money (FedaPay), au Burundi par "
+    "son compte iHela ou sa banque partenaire, ou par Lumicash (Dalapay), selon ce que l'école a choisi. Le paiement "
+    "apparaît tout seul sur la facture, avec son reçu, <b>seulement quand le fournisseur l'a confirmé</b>. Rien à "
+    "saisir à la caisse. Sans fournisseur activé, le bouton n'apparaît pas et les parents paient à la caisse ou à la "
+    "banque."))
 
 story.append(P("8.6 Échéances : vert, jaune, rouge", "h3"))
 story.append(P(
@@ -399,8 +402,10 @@ story += bullets([
     "<b>Notes</b> : les notes publiées par période, et les <b>bulletins</b> en PDF.",
     "<b>Emploi du temps</b>, <b>Devoirs</b>, <b>Absences</b> (justifiées ou non).",
     "<b>Paiements</b> : chaque facture, ce qui est payé et ce qui reste. Bouton <b>Payer par Mobile Money</b> "
-    "quand l'école l'a activé : choisissez le montant, validez sur votre téléphone ; le reçu apparaît dès que "
-    "l'opérateur a confirmé.",
+    "quand l'école l'a activé : choisissez le montant et le numéro qui paie, puis validez. Au Togo, sur la page "
+    "de l'opérateur ; au Burundi, sur la page ou dans l'application iHela (numéro de téléphone de votre compte iHela), "
+    "ou, avec Lumicash, en répondant au SMS reçu (*163#, puis votre code). Le reçu apparaît dès que le fournisseur "
+    "a confirmé.",
     "La <b>cloche</b> en haut : les annonces de l'école et les avis (paiement reçu...).",
 ])
 story.append(P(

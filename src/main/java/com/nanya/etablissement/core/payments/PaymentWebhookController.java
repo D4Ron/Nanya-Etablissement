@@ -15,10 +15,16 @@ public class PaymentWebhookController {
 
     private final OnlinePayments payments;
 
-    @PostMapping("/{provider}")
-    public ResponseEntity<Void> receive(@PathVariable String provider, @RequestBody String payload, @RequestHeader Map<String, String> headers) {
+    @PostMapping({"/{provider}", "/{provider}/{key}"})
+    public ResponseEntity<Void> receive(@PathVariable String provider, @PathVariable(required = false) String key,
+                                        @RequestBody(required = false) String payload, @RequestHeader Map<String, String> headers) {
         Map<String, String> lower = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         lower.putAll(headers);
+        lower.remove(PaymentProvider.WEBHOOK_KEY);
+        if (key != null) {
+            lower.put(PaymentProvider.WEBHOOK_KEY, key);
+        }
+        payload = payload == null ? "" : payload;
         return payments.webhook(provider, payload, lower) ? ResponseEntity.ok().build() : ResponseEntity.badRequest().build();
     }
 }

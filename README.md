@@ -69,7 +69,7 @@ server checks again on every call.
 .\mvnw test
 ```
 
-43 tests through the HTTP API on the demo data: sign-in by e-mail or phone, attempt limit,
+48 tests through the HTTP API on the demo data: sign-in by e-mail or phone, attempt limit,
 permissions per role, module switches enforced by the server, editions, audit log without
 secrets, separation of establishments; enrolment with a parent, roll call texting the family,
 teacher scope, marks published to families only, report-card PDF, timetable clashes, desk,
