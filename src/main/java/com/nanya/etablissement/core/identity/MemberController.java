@@ -40,6 +40,8 @@ public class MemberController {
     private final AccountRepository accounts;
     private final EstablishmentRepository establishments;
     private final PasswordEncoder encoder;
+    private final com.nanya.etablissement.core.admin.Administrators administrators;
+    private final PermissionRegistry permissions;
 
     public record MemberDto(UUID id, UUID accountId, String name, String email, String phone, Role role, String roleLabel, boolean active) {
         static MemberDto from(Membership m) {
@@ -106,6 +108,9 @@ public class MemberController {
             account = accounts.save(account);
         }
 
+        guardAdministratorGrants(account, request.all());
+        guard(account);
+
         List<MemberDto> added = new java.util.ArrayList<>();
         for (Role role : request.all()) {
             Membership membership = memberships.findByAccountIdAndEstablishmentIdAndRole(account.getId(), establishment.getId(), role)
@@ -130,6 +135,7 @@ public class MemberController {
         if (membership.getAccount().getId().equals(AuthenticatedAccount.require().id()) && membership.getRole() == Role.DIRECTOR) {
             throw new BadRequestException("Vous ne pouvez pas retirer votre propre accès de direction.");
         }
+        guard(membership.getAccount());
         membership.setActive(false);
     }
 
@@ -144,13 +150,48 @@ public class MemberController {
         Membership membership = memberships.findByIdAndEstablishmentId(id, TenantContext.require().id())
                 .orElseThrow(() -> new NotFoundException("Accès introuvable"));
         Account account = membership.getAccount();
-        if (account.isSuperAdmin() && !AuthenticatedAccount.require().superAdmin()) {
-            throw new ForbiddenException("Seul un administrateur du groupe peut changer ce mot de passe.");
-        }
+        guard(account);
         String temporaryPassword = temporaryPassword();
         account.setPasswordHash(encoder.encode(temporaryPassword));
         account.setMustChangePassword(true);
         return new ResetResponse(account.getName(), temporaryPassword);
+    }
+
+    /**
+     * Super administrators and administrators are managed by a super administrator only (Administrateurs
+     * screen): nobody else may change their roles or their password, which would be a way around their scope.
+     */
+    private void guard(Account target) {
+        if (AuthenticatedAccount.require().superAdmin()) {
+            return;
+        }
+        if (target.isSuperAdmin() || administrators.isAdministrator(target.getId())) {
+            throw new ForbiddenException("Ce compte est un compte d'administration : seul un super administrateur peut le modifier.");
+        }
+    }
+
+    /**
+     * An administrator hands out only what they hold here, and never to themselves: otherwise an
+     * administrator of enrolment could make themselves accountant and leave their scope.
+     */
+    private void guardAdministratorGrants(Account target, java.util.Set<Role> roles) {
+        AuthenticatedAccount caller = AuthenticatedAccount.require();
+        if (caller.superAdmin() || !administrators.isAdministrator(caller.id())) {
+            return;
+        }
+        if (target.getId().equals(caller.id())) {
+            throw new ForbiddenException("Un administrateur ne peut pas se donner de rôle à lui-même.");
+        }
+        java.util.Set<String> held = new java.util.HashSet<>();
+        org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getAuthorities()
+                .forEach(a -> held.add(a.getAuthority()));
+        for (Role role : roles) {
+            java.util.Set<String> needed = new java.util.TreeSet<>(permissions.forRoles(java.util.Set.of(role)));
+            needed.removeAll(held);
+            if (!needed.isEmpty()) {
+                throw new ForbiddenException("Le rôle « " + role.label() + " » donne des droits qui sortent de votre périmètre d'administration.");
+            }
+        }
     }
 
     /** For modules that create a person's access then attach their own file to the account. */
@@ -158,7 +199,7 @@ public class MemberController {
         return accounts.findById(id).orElseThrow();
     }
 
-    private static String temporaryPassword() {
+    public static String temporaryPassword() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 10; i++) {
             sb.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));

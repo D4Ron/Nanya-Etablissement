@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pdfstyle import CONTENT_W, P, Spacer, bullets, build, callout, cover, section, steps, table, tip  # noqa: E402
 
-DATE = "16 décembre 2026"
+DATE = "21 décembre 2026"
 TITLE = "Nanya Établissement — Manuel d'utilisation"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Nanya-Etablissement-Manuel-utilisateur.pdf")
 
@@ -55,10 +55,19 @@ story.append(callout(
     "passe provisoire depuis Réglages, Comptes et rôles, bouton « Nouveau mot de passe ». Vérifiez l'identité "
     "de la personne avant de le lui remettre."))
 
+story.append(P("Installer l'application", "h3"))
+story.append(P(
+    "Nanya s'installe comme une application, sur téléphone, tablette ou ordinateur, sans passer par un magasin "
+    "d'applications : bouton <b>Installer l'application</b> sur la page de connexion, en bas du menu de gauche ou "
+    "dans Mon compte. Avec Chrome ou Edge (Android, Windows, Mac), l'installation se fait en un clic. Sur iPhone et "
+    "iPad, le bouton explique comment faire dans Safari : <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>. "
+    "L'application installée se met à jour toute seule."))
+
 story.append(P("Qui voit quoi", "h3"))
 story.append(table([
     ["Rôle", "Espace et menus principaux", "Chapitres"],
-    ["Administrateur du groupe", "Tous les établissements, leurs modules, tous les menus", "2, puis tous"],
+    ["Super administrateur", "Tous les établissements, leurs modules, les administrateurs, tous les menus", "2, puis tous"],
+    ["Administrateur", "Ses domaines (finances, scolarité...) dans ses établissements, et la vue du groupe", "2.3, 2.4, puis ses domaines"],
     ["Direction", "Tout l'établissement, dont réglages, comptes, frais, échéances, badges, journal", "3 à 8, 11"],
     ["Service académique, chef de département", "Pédagogie, structure, élèves, université (jurys)", "4, 5, 6"],
     ["Secrétariat, affaires estudiantines", "Élèves, admissions, import, présences, factures, badges", "4, 5, 11"],
@@ -72,9 +81,9 @@ story.append(table([
 ], [150, 250, CONTENT_W - 400]))
 
 # 2 -------------------------------------------------------------------------------------
-story += section("2. Administrateur du groupe")
+story += section("2. Super administrateur et administrateurs")
 story.append(P(
-    "Le compte créé à l'installation est celui de l'administrateur du groupe. Il voit tous les établissements "
+    "Le compte créé à l'installation est celui du <b>super administrateur</b>. Il voit tous les établissements "
     "et dispose de tous les droits dans chacun. Il a un menu de plus : <b>Pilotage, Établissements et modules</b>."))
 story.append(P("2.1 Créer un établissement", "h3"))
 story += steps([
@@ -100,6 +109,39 @@ story.append(P(
     "Un module désactivé disparaît des écrans et le serveur refuse ses demandes. <b>Ses données sont gardées</b> : "
     "le réactiver les fait réapparaître. Un module qui en demande un autre (Université demande Pédagogie) "
     "est désactivé avec lui."))
+
+story.append(P("2.3 Super administrateurs et administrateurs", "h3"))
+story.append(P(
+    "Pilotage, <b>Administrateurs</b> (super administrateurs seulement). Deux niveaux au-dessus des rôles de "
+    "l'établissement :"))
+story += bullets([
+    "<b>Super administrateur</b> : tous les droits dans tous les établissements. Lui seul crée les établissements, "
+    "active les modules, nomme ou retire les administrateurs et les autres super administrateurs. À réserver à une "
+    "ou deux personnes ; il en reste toujours au moins un, et personne ne peut se retirer ses propres droits.",
+    "<b>Administrateur</b> : une personne chargée de certains <b>domaines</b> dans certains <b>établissements</b> "
+    "(par exemple les finances de tout le groupe, ou la scolarité de deux écoles), sans rôle dans ces établissements. "
+    "Choisir « Tous » couvre aussi les établissements créés plus tard.",
+])
+story.append(table([
+    ["Domaine", "Ce que l'administrateur peut faire"],
+    ["Administration", "Établissement, années et classes, salles, personnel, comptes et rôles"],
+    ["Scolarité", "Élèves, admissions, import, présences, données personnelles"],
+    ["Pédagogie", "Programmes, emplois du temps, notes, résultats, bulletins, université"],
+    ["Finances", "Frais, échéances, caisse, bordereaux, relevés bancaires, rapports"],
+    ["Badges et entrées", "Badges, scanners, contrôle et journal des entrées"],
+    ["Supervision", "Tout consulter sans rien modifier, et le journal des actions"],
+], [120, CONTENT_W - 120]))
+story.append(callout(
+    "Un administrateur ne peut pas sortir de son périmètre",
+    "Il ne peut pas se donner un rôle à lui-même, ni donner un rôle qui ouvre plus de droits que les siens (un "
+    "administrateur de la scolarité ne peut pas nommer un comptable), ni changer le rôle ou le mot de passe d'un "
+    "autre compte d'administration. Le mot de passe d'un administrateur se change dans l'écran Administrateurs. "
+    "Chaque nomination, modification ou retrait est inscrit au journal."))
+story.append(P("2.4 Vue du groupe", "h3"))
+story.append(P(
+    "Pilotage, <b>Vue du groupe</b> (super administrateurs et administrateurs) : les établissements côte à côte, "
+    "élèves actifs, classes, personnel, absents du jour, admissions à traiter, encaissé du jour, reste à encaisser "
+    "et élèves en retard de paiement (si l'on voit les finances). <b>Ouvrir</b> passe dans l'établissement."))
 
 # 3 -------------------------------------------------------------------------------------
 story += section("3. Direction : préparer la rentrée")
@@ -238,8 +280,8 @@ story.append(P(
     "la période (même non publiée) ; est admis celui dont la moyenne atteint le seuil de passage, ou, pour l'année "
     "entière, celui que la délibération a admis. Absents = inscrits − abandons − ont composé. Un élève sans sexe "
     "renseigné n'est pas compté : l'écran le signale. Les cases vertes du classeur peuvent être corrigées à la "
-    "main, les totaux et pourcentages suivent. L'administrateur du groupe peut sortir le rapport de tous les "
-    "établissements du groupe, une ligne chacun."))
+    "main, les totaux et pourcentages suivent. Un super administrateur peut sortir le rapport de tous les "
+    "établissements du groupe, une ligne chacun ; un administrateur, celui des établissements qu'il administre."))
 story.append(P("6.4 Délibérations de fin d'année", "h3"))
 story.append(P(
     "Pédagogie, <b>Délibérations</b> : la moyenne annuelle et une décision proposée (admis, redouble...) "

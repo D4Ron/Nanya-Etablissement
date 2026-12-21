@@ -34,6 +34,7 @@ public class EstablishmentController {
     private final MembershipRepository memberships;
     private final AuditService audit;
     private final Installation installation;
+    private final com.nanya.etablissement.core.admin.Administrators administrators;
 
     public record ModuleDto(ModuleKey key, String label, String description, Set<ModuleKey> requires) {
     }
@@ -63,7 +64,7 @@ public class EstablishmentController {
                 .map(m -> new ModuleDto(m, m.label(), m.description(), m.requires())).toList();
     }
 
-    @Operation(summary = "Les établissements du compte (tous pour l'administrateur du groupe)")
+    @Operation(summary = "Les établissements du compte : tous pour un super administrateur, ceux de son périmètre pour un administrateur")
     @GetMapping
     @Transactional(readOnly = true)
     public List<EstablishmentDto> list() {
@@ -75,6 +76,7 @@ public class EstablishmentController {
         for (Membership m : memberships.findByAccountIdAndActiveTrue(caller.id())) {
             mine.putIfAbsent(m.getEstablishment().getId(), dto(m.getEstablishment()));
         }
+        administrators.of(caller.id()).ifPresent(g -> administrators.scope(g).forEach(e -> mine.putIfAbsent(e.getId(), dto(e))));
         return List.copyOf(mine.values());
     }
 
@@ -100,7 +102,7 @@ public class EstablishmentController {
         return dto(e);
     }
 
-    @Operation(summary = "Créer un établissement (administrateur du groupe)")
+    @Operation(summary = "Créer un établissement (super administrateur)")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
@@ -126,7 +128,7 @@ public class EstablishmentController {
         return dto(establishments.save(e));
     }
 
-    @Operation(summary = "Activer ou désactiver des modules (administrateur du groupe)")
+    @Operation(summary = "Activer ou désactiver des modules (super administrateur)")
     @PutMapping("/{slug}/modules")
     @Transactional
     @PreAuthorize("hasRole('SUPER_ADMIN')")

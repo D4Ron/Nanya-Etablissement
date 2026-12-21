@@ -32,7 +32,7 @@ public class AdminBootstrap implements ApplicationRunner {
     @Value("${nanya.admin.password:${NANYA_ADMIN_PASSWORD:}}")
     private String password;
 
-    @Value("${nanya.admin.name:Administrateur du groupe}")
+    @Value("${nanya.admin.name:Super administrateur}")
     private String name;
 
     @Override

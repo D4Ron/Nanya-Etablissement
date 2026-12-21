@@ -28,7 +28,11 @@ public class DashboardController {
     @GetMapping
     @PreAuthorize("hasAuthority('dashboard.view')")
     public Map<String, Object> dashboard() {
-        UUID e = TenantContext.require().id();
+        return figures(TenantContext.require().id());
+    }
+
+    /** The same figures for any establishment, by id (the group view reads several). */
+    public Map<String, Object> figures(UUID e) {
         Date today = Date.valueOf(LocalDate.now());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("activeStudents", count("select count(*) from students where establishment_id = ? and status = 'ACTIVE'", e));

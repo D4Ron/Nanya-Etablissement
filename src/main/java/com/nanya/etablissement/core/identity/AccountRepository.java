@@ -11,4 +11,8 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     Optional<Account> findByPhone(String phone);
 
     boolean existsBySuperAdminTrue();
+
+    long countBySuperAdminTrue();
+
+    java.util.List<Account> findBySuperAdminTrueOrderByNameAsc();
 }

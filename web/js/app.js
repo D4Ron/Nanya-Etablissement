@@ -18,7 +18,7 @@ const App = {
   },
   async enter(){
     this.list=this.me.establishments;
-    if(this.me.superAdmin){ // the group administrator sees every establishment, with every permission
+    if(this.me.superAdmin){ // a super administrator sees every establishment, with every permission
       const all=await API.get('/api/establishments',{noEst:true});
       this.list=all.map(e=>this.list.find(x=>x.id===e.id)||{id:e.id,slug:e.slug,name:e.name,kind:e.kind,countryCode:e.countryCode,currencyCode:e.currencyCode,modules:e.modules,roles:[],permissions:[]});
     }
@@ -30,18 +30,24 @@ const App = {
     $('#login').classList.add('hide'); $('#public').hidden=true;
     $('#app').hidden=this.space==='family'; $('#family').hidden=this.space!=='family';
     document.body.className=this.space==='office'?'r-admin':this.space==='teacher'?'r-teacher':(this.E.roles.includes('PARENT')?'r-parent':this.uni?'r-univ':'r-lycee');
-    const who=`${av(this.me.name)}<div><b>${esc(this.me.name)}</b><small>${esc(this.me.superAdmin&&!this.E.roles.length?'Administrateur du groupe':this.E.roles.map(r=>L.role[r]).join(', '))}</small></div>`;
+    const who=`${av(this.me.name)}<div><b>${esc(this.me.name)}</b><small>${esc(this.who())}</small></div>`;
     $('#meA').innerHTML=who; $('#meF').innerHTML=who;
     $('#gSearch').parentElement.style.visibility=this.can('students.view')?'':'hidden';
     $('#sbCtx').innerHTML=(this.list.length>1?`<label>Établissement</label>${sel('est',this.list.map(e=>[e.slug,e.name]),this.E.slug)}`:`<b>${esc(this.E.name)}</b>${esc(L.kind[this.E.kind]||'')}`)+this.switcher();
-    $('#sbFoot').innerHTML=`Nanya Établissement<br>${esc(this.E.name)}`;
+    $('#sbFoot').innerHTML=`${Install.button('btn-text sb-install')}Nanya Établissement<br>${esc(this.E.name)}`;
     if(!location.hash||location.hash==='#'||location.hash==='#/') location.hash='#/'+this.home();
     else this.route();
     this.bell();
   },
+  /** What the person is here: super administrator, administrator of some areas, and/or their roles. */
+  who(){ const r=this.E.roles.map(x=>L.role[x]);
+    if(this.me.superAdmin) r.unshift('Super administrateur');
+    else if(this.me.admin&&this.E.administered) r.unshift('Administrateur · '+this.me.admin.domainLabels.join(', '));
+    return r.join(', '); },
+  get groupAdmin(){ return !!this.me?.superAdmin||!!this.me?.admin; },
   home(){ return this.space==='office'?(this.can('dashboard.view')?'accueil':this.can('students.view')?'eleves':this.can('billing.view')?'caisse':this.has('ACCESS')&&this.can('access.scan')?'controle':'compte'):this.space==='teacher'?'jour':'f-accueil'; },
   spaces(){ const r=this.E.roles, s=[];
-    if(this.me.superAdmin||r.some(x=>OFFICE.includes(x))) s.push('office');
+    if(this.me.superAdmin||this.E.administered||r.some(x=>OFFICE.includes(x))) s.push('office');
     if(r.includes('TEACHER')) s.push('teacher');
     if(r.includes('PARENT')||r.includes('STUDENT')) s.push('family');
     return s.length?s:['family']; },
@@ -53,7 +59,7 @@ const App = {
     const c=p=>this.can(p), m=k=>this.has(k);
     if(this.space==='teacher') return [['Mon travail',[['jour','Ma journée','home'],['classes','Mes classes','users'],['edt','Emploi du temps','cal'],['annonces','Annonces','msg']]],['Compte',[['compte','Mon compte','shield']]]];
     return [
-      ['Pilotage',[c('dashboard.view')&&['accueil','Vue d’ensemble','home'],this.me.superAdmin&&['etablissements','Établissements et modules','build']]],
+      ['Pilotage',[c('dashboard.view')&&['accueil','Vue d’ensemble','home'],this.groupAdmin&&['groupe','Vue du groupe','layers'],this.me.superAdmin&&['etablissements','Établissements et modules','build'],this.me.superAdmin&&['administrateurs','Administrateurs','shield']]],
       ['Scolarité',[c('students.view')&&['eleves','Élèves','users'],c('admissions.manage')&&['admissions','Admissions','inbox'],c('students.manage')&&['import','Importer des élèves','up']]],
       ['Pédagogie',m('ACADEMICS')?[(c('curriculum.manage')||c('structure.view'))&&['programmes','Matières et programmes','book'],c('structure.view')&&['edt','Emplois du temps','cal'],(c('attendance.view')||c('attendance.record'))&&['presences','Présences','roll'],(c('grades.view')||c('grades.enter'))&&['notes','Notes','grade'],c('grades.view')&&['resultats','Résultats et bulletins','chart'],c('results.deliberate')&&['deliberations','Délibérations','check'],c('teachers.presence')&&['heures','Présence des enseignants','task'],m('PRESCHOOL')&&c('attendance.record')&&['competences','Préscolaire','star']]:[]],
       ['Université',m('UNIVERSITY')?[['universite','Facultés, filières, UE','grad'],c('university.jury')&&['jurys','Jurys de semestre','check']]:[]],
@@ -106,6 +112,7 @@ const App = {
       <p class="lg-msg" id="lgMsg">${esc(msg)}</p>
       <button class="btn btn-ink btn-lg" type="submit" id="lgBtn">Se connecter</button>
       <div class="lg-links"><a href="#/acces-famille">Parent : créer mon accès</a><span class="muted">Mot de passe oublié : voyez le secrétariat</span></div>
+      <div class="lg-install">${Install.button('btn-text')}</div>
     </form>`;
     $('#lgForm').addEventListener('submit',async e=>{ e.preventDefault(); const b=$('#lgBtn'); b.disabled=true; b.textContent='Connexion…';
       try{ const r=await API.post('/api/auth/login',{identifier:$('#lgId').value.trim(),password:$('#lgPw').value},{noEst:true});
@@ -136,7 +143,8 @@ ACT.readAll=async()=>{ await API.post('/api/notifications/read-all'); App.bell()
 
 /* ---------- My account ---------- */
 V.compte=async el=>{ const m=App.me;
-  el.innerHTML=`${head('Compte','Mon compte')}<div class="cols c-11">${panel('Mes informations','',`<dl class="kv"><dt>Nom</dt><dd>${esc(m.name)}</dd><dt>E-mail</dt><dd>${esc(m.email||'—')}</dd><dt>Téléphone</dt><dd>${esc(m.phone||'—')}</dd><dt>Établissement</dt><dd>${esc(App.E.name)}</dd><dt>Rôles</dt><dd>${esc(App.E.roles.map(r=>L.role[r]).join(', ')||'Administrateur du groupe')}</dd></dl>`)}
+  el.innerHTML=`${head('Compte','Mon compte')}<div class="cols c-11">${panel('Mes informations','',`<dl class="kv"><dt>Nom</dt><dd>${esc(m.name)}</dd><dt>E-mail</dt><dd>${esc(m.email||'—')}</dd><dt>Téléphone</dt><dd>${esc(m.phone||'—')}</dd><dt>Établissement</dt><dd>${esc(App.E.name)}</dd><dt>Rôles</dt><dd>${esc(App.who()||'—')}</dd></dl>`)}
+  ${Install.installed?'':panel('Application','Téléphone, tablette, ordinateur',`<p style="margin-top:0">Installez Nanya pour l’ouvrir depuis l’écran d’accueil ou le bureau, comme une application, sans taper l’adresse.</p>${Install.button('btn-ink')}`)}
   ${panel('Mot de passe','8 caractères au moins',`<form class="paysheet" data-form="pw" style="padding:0">${fld('Mot de passe actuel','<input name="currentPassword" type="password" required>')}${fld('Nouveau mot de passe','<input name="newPassword" type="password" minlength="8" required>')}<p class="err" id="fErr"></p>${btn('Changer le mot de passe','btn-ink','type="submit"')}</form>`)}</div>`; };
 FORMS.pw=async v=>{ await API.post('/api/me/password',v,{noEst:true}); toast('Mot de passe changé'); App.reload(); };
 

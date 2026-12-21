@@ -35,6 +35,7 @@ public class DemoSeeder implements ApplicationRunner {
     private final MembershipRepository memberships;
     private final CampusRepository campuses;
     private final PasswordEncoder encoder;
+    private final com.nanya.etablissement.core.admin.Administrators.Repo adminGrants;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -48,7 +49,7 @@ public class DemoSeeder implements ApplicationRunner {
         Establishment bujumbura = establishment(group, "BI", "Université Nanya de Bujumbura", "UN Bujumbura", "bujumbura", EstablishmentKind.UNIVERSITY, "Bujumbura", "NB",
                 Set.of(ModuleKey.SCHOOL, ModuleKey.ACADEMICS, ModuleKey.FINANCE, ModuleKey.UNIVERSITY));
 
-        Account admin = account("Administrateur du groupe", "admin@nanya.test", null);
+        Account admin = account("Super administrateur", "admin@nanya.test", null);
         admin.setSuperAdmin(true);
         accounts.save(admin);
 
@@ -63,6 +64,14 @@ public class DemoSeeder implements ApplicationRunner {
         member(kodjo, tokoin, Role.PARENT);
         member(account("Jean-Paul Bizimana", "direction.bujumbura@nanya.test", null), bujumbura, Role.DIRECTOR);
         member(account("Service académique", "academique.bujumbura@nanya.test", null), bujumbura, Role.ACADEMIC_OFFICER);
+
+        // An administrator in charge of finance in every establishment, with read access to the rest.
+        var financeAdmin = new com.nanya.etablissement.core.admin.AdminGrant(account("Yawa Kpodar", "admin.finances@nanya.test", null));
+        financeAdmin.setAllEstablishments(true);
+        financeAdmin.setDomains(java.util.EnumSet.of(com.nanya.etablissement.core.admin.AdminDomain.FINANCE,
+                com.nanya.etablissement.core.admin.AdminDomain.SUPERVISION));
+        financeAdmin.setNote("Direction financière du groupe");
+        adminGrants.save(financeAdmin);
 
         // Campuses are establishment-owned rows: they are saved inside their establishment.
         TenantContext.run(tenant(tokoin), () -> campuses.save(new Campus("Campus principal", "Lomé")));

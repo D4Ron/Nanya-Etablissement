@@ -32,16 +32,22 @@ public class AuthController {
     private final JwtService jwt;
     private final MembershipRepository memberships;
     private final PermissionRegistry permissions;
+    private final com.nanya.etablissement.core.admin.Administrators administrators;
 
     public record LoginRequest(@NotBlank String identifier, @NotBlank String password) {
     }
 
     public record EstablishmentAccess(UUID id, String slug, String name, String kind, String countryCode,
-                                      String currencyCode, Set<ModuleKey> modules, Set<Role> roles, Set<String> permissions) {
+                                      String currencyCode, Set<ModuleKey> modules, Set<Role> roles, Set<String> permissions,
+                                      boolean administered) {
+    }
+
+    /** Set when the account is an administrator: their areas and whether they cover every establishment. */
+    public record AdminScope(Set<com.nanya.etablissement.core.admin.AdminDomain> domains, List<String> domainLabels, boolean allEstablishments) {
     }
 
     public record Me(UUID id, String name, String email, String phone, boolean superAdmin, boolean mustChangePassword,
-                     List<EstablishmentAccess> establishments) {
+                     List<EstablishmentAccess> establishments, AdminScope admin) {
     }
 
     public record LoginResponse(String token, String tokenType, long expiresInMs, Me account) {
@@ -83,9 +89,38 @@ public class AuthController {
             Set<Role> roles = new TreeSet<>();
             list.forEach(m -> roles.add(m.getRole()));
             access.add(new EstablishmentAccess(e.getId(), e.getSlug(), e.getName(), e.getKind().name(), e.getCountry().getCode(),
-                    e.getCountry().getCurrencyCode(), new TreeSet<>(installation.visible(e.getModules())), roles, permissions.forRoles(roles)));
+                    e.getCountry().getCurrencyCode(), new TreeSet<>(installation.visible(e.getModules())), roles, permissions.forRoles(roles), false));
         });
+        // An administrator also reaches the establishments of their scope, with the permissions of their areas.
+        AdminScope admin = null;
+        var grant = account.isSuperAdmin() ? java.util.Optional.<com.nanya.etablissement.core.admin.AdminGrant>empty() : administrators.of(account.getId());
+        if (grant.isPresent()) {
+            var g = grant.get();
+            admin = new AdminScope(new TreeSet<>(g.getDomains()), g.getDomains().stream().sorted().map(d -> d.label()).toList(), g.isAllEstablishments());
+            for (Establishment e : administrators.scope(g)) {
+                Set<String> extra = administrators.permissions(g, e.getId());
+                int i = indexOf(access, e.getId());
+                if (i >= 0) {
+                    EstablishmentAccess a = access.get(i);
+                    Set<String> merged = new TreeSet<>(a.permissions());
+                    merged.addAll(extra);
+                    access.set(i, new EstablishmentAccess(a.id(), a.slug(), a.name(), a.kind(), a.countryCode(), a.currencyCode(), a.modules(), a.roles(), merged, true));
+                } else {
+                    access.add(new EstablishmentAccess(e.getId(), e.getSlug(), e.getName(), e.getKind().name(), e.getCountry().getCode(),
+                            e.getCountry().getCurrencyCode(), new TreeSet<>(installation.visible(e.getModules())), Set.of(), extra, true));
+                }
+            }
+        }
         return new Me(account.getId(), account.getName(), account.getEmail(), account.getPhone(), account.isSuperAdmin(),
-                account.isMustChangePassword(), access);
+                account.isMustChangePassword(), access, admin);
+    }
+
+    private static int indexOf(List<EstablishmentAccess> list, UUID id) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).id().equals(id)) {
+                return i;
+            }
+        }
+        return -1;
     }
 }

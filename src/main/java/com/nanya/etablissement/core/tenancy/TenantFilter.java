@@ -39,10 +39,13 @@ public class TenantFilter extends OncePerRequestFilter {
     private final PermissionRegistry permissions;
     private final ObjectMapper json;
     private final com.nanya.etablissement.core.org.Installation installation;
+    private final com.nanya.etablissement.core.admin.Administrators administrators;
 
     public TenantFilter(EstablishmentRepository establishments, MembershipRepository memberships,
-                        PermissionRegistry permissions, ObjectMapper json, com.nanya.etablissement.core.org.Installation installation) {
+                        PermissionRegistry permissions, ObjectMapper json, com.nanya.etablissement.core.org.Installation installation,
+                        com.nanya.etablissement.core.admin.Administrators administrators) {
         this.installation = installation;
+        this.administrators = administrators;
         this.establishments = establishments;
         this.memberships = memberships;
         this.permissions = permissions;
@@ -72,7 +75,10 @@ public class TenantFilter extends OncePerRequestFilter {
                 for (Membership m : memberships.findByAccountIdAndEstablishmentIdAndActiveTrue(account.id(), establishment.get().getId())) {
                     roles.add(m.getRole());
                 }
-                if (roles.isEmpty() && !account.superAdmin()) {
+                // An administrator works in the establishments of their scope, with the permissions of their areas.
+                Set<String> adminPermissions = account.superAdmin() ? Set.of()
+                        : administrators.of(account.id()).map(g -> administrators.permissions(g, establishment.get().getId())).orElse(Set.of());
+                if (roles.isEmpty() && !account.superAdmin() && adminPermissions.isEmpty()) {
                     refuse(request, response, HttpStatus.FORBIDDEN, "Vous n'avez pas accès à cet établissement.");
                     return;
                 }
@@ -80,8 +86,12 @@ public class TenantFilter extends OncePerRequestFilter {
                 TenantContext.set(new CurrentTenant(e.getId(), e.getSlug(), e.getCountry().getCode(), Set.copyOf(installation.visible(e.getModules())), roles));
 
                 List<GrantedAuthority> authorities = new ArrayList<>();
-                Set<String> granted = account.superAdmin() ? permissions.all().keySet() : permissions.forRoles(roles);
+                Set<String> granted = new TreeSet<>(account.superAdmin() ? permissions.all().keySet() : permissions.forRoles(roles));
+                granted.addAll(adminPermissions);
                 granted.forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
+                if (!adminPermissions.isEmpty()) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+                }
                 roles.forEach(r -> authorities.add(new SimpleGrantedAuthority("ROLE_" + r.name())));
                 authorities.addAll(account.platformAuthorities());
                 SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(account, null, authorities));

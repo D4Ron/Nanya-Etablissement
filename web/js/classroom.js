@@ -98,7 +98,7 @@ ACT.eoy=async()=>{ const [cy,ps]=await Promise.all([D.cycles(),D.periods()]); co
     ${fld('Cycle',pick('cycle',types.map(t=>[t,cy.find(c=>c.type===t).name]),def))}
     ${fld('Période',pick('period',[['0','Année entière (moyenne des périodes)'],...ps.map(p=>[String(p.position),p.name])],'0'))}
     <label class="chk"><input type="checkbox" name="compositionsOnly" checked> Compositions seulement (évaluations de type examen)</label>
-    ${App.me.superAdmin?'<label class="chk"><input type="checkbox" name="group"> Tous les établissements du groupe (une ligne chacun)</label>':''}`,
+    ${App.groupAdmin?`<label class="chk"><input type="checkbox" name="group"> ${App.me.superAdmin?'Tous les établissements du groupe':'Tous les établissements que j’administre'} (une ligne chacun)</label>`:''}`,
     async v=>{ UI.eoyQ=q({cycle:v.cycle,period:v.period,compositionsOnly:v.compositionsOnly,group:v.group||false}); closeAll(); eoyShow(await API.get('/api/academics/end-of-year-report'+UI.eoyQ)); },'Voir le rapport',true); };
 const eoyN = c => `<td class="right">${c.g}</td><td class="right">${c.f}</td><td class="right"><b>${c.t}</b></td>`;
 const eoyP = (a,b) => b.t?num(a.t*100/b.t)+' %':'—';

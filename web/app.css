@@ -172,3 +172,10 @@ input[type=file]{padding:9px!important;font-size:13px}
 .scan-name{font-size:20px}
 .scan-line{margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
 pre.code{background:#f6f7f9;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;overflow:auto;white-space:pre}
+
+/* Install as an app */
+.lg-install{margin-top:6px}
+.sb-install{display:flex;margin:0 0 10px -6px;font-size:13px}
+ol.steps{margin:6px 0 16px;padding-left:20px;line-height:1.6}
+ol.steps li{margin:4px 0}
+.chip{white-space:nowrap}

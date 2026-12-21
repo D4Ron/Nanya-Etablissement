@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pdfstyle import CONTENT_W, C, P, Spacer, bullets, build, callout, code, cover, section, steps, table, tip  # noqa: E402
 
-DATE = "16 décembre 2026"
+DATE = "21 décembre 2026"
 TITLE = "Nanya Établissement — Installation"
 REPO = "https://github.com/D4Ron/Nanya-Etablissement.git"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Nanya-Etablissement-Installation.pdf")
@@ -111,7 +111,7 @@ story.append(table([
     ["<b>APP_DOMAIN</b>", "Le domaine, sans https:// (ecole.example.tg)."],
     ["<b>DB_PASSWORD</b>", "Le premier secret généré."],
     ["<b>JWT_SECRET</b>", "Le second secret généré."],
-    ["<b>NANYA_ADMIN_EMAIL</b>", "L'e-mail de l'administrateur du groupe."],
+    ["<b>NANYA_ADMIN_EMAIL</b>", "L'e-mail du premier super administrateur."],
     ["<b>NANYA_ADMIN_PASSWORD</b>", "Son mot de passe provisoire (8 caractères au moins), à changer à la première connexion."],
 ], [150, CONTENT_W - 150]))
 story.append(P("Les autres réglages (SMS, paiement en ligne, sauvegardes externes) sont décrits dans l'annexe ; ils peuvent attendre."))
@@ -152,7 +152,7 @@ story += section("6. Base de données, comptes et édition")
 story += bullets([
     "La base PostgreSQL est créée au premier démarrage avec l'utilisateur <b>nanya</b> et le mot de passe "
     "DB_PASSWORD. Les tables sont créées et mises à jour par l'application elle-même à chaque démarrage.",
-    "<b>Aucun compte de démonstration</b> en production : le seul compte au départ est l'administrateur du groupe "
+    "<b>Aucun compte de démonstration</b> en production : le seul compte au départ est le super administrateur "
     "créé depuis .env. Les autres comptes se créent dans l'application, avec un mot de passe provisoire à changer.",
     f"<b>Édition</b> : {C('NANYA_EDITION=ETABLISSEMENT')} installe les modules Administration et apprenants, "
     "Pédagogie, Finances, Université, Préscolaire et Badges. Chaque établissement active ensuite ceux dont il a "
@@ -284,6 +284,7 @@ story.append(P("Vérification avant la mise en service", "h3"))
 story.append(table([
     ["Vérifier", "Comment"],
     ["HTTPS valide", "Le navigateur affiche le cadenas sur https://ecole.example.tg."],
+    ["Application installable", "Sur un téléphone Android avec Chrome : Installer l'application ajoute l'icône Nanya (il faut le HTTPS)."],
     ["Administrateur", "Connexion possible, mot de passe changé, lignes NANYA_ADMIN_* retirées de .env."],
     ["SMS", "Créer l'accès d'un parent de test : le code arrive par SMS."],
     ["Sauvegardes", "Après une nuit : fichiers dans deploy/backups et dans le stockage externe."],
@@ -300,7 +301,7 @@ story.append(table([
     ["<b>APP_DOMAIN</b>", "Adresse de l'application.", "Obligatoire. ecole.example.tg"],
     ["<b>DB_PASSWORD</b>", "Mot de passe de la base.", "Obligatoire. openssl rand -hex 24. Ne plus le changer ensuite (chap. 6)."],
     ["<b>JWT_SECRET</b>", "Signe les connexions.", "Obligatoire. openssl rand -base64 48."],
-    ["<b>NANYA_ADMIN_EMAIL</b> / <b>NANYA_ADMIN_PASSWORD</b>", "Premier administrateur du groupe.", "Au premier démarrage seulement, puis supprimer."],
+    ["<b>NANYA_ADMIN_EMAIL</b> / <b>NANYA_ADMIN_PASSWORD</b>", "Premier super administrateur.", "Au premier démarrage seulement, puis supprimer."],
     ["<b>NANYA_EDITION</b>", "Modules installés.", "ETABLISSEMENT."],
     ["<b>NANYA_MODULES_ADD</b> / <b>NANYA_MODULES_REMOVE</b>", "Ajuster les modules.", "Vides. Liste séparée par des virgules (UNIVERSITY, PRESCHOOL...)."],
     ["<b>NANYA_SMS_URL</b> / <b>NANYA_SMS_TOKEN</b>", "Passerelle SMS.", "Celles du fournisseur. Vide : pas d'envoi."],

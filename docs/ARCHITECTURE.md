@@ -79,9 +79,25 @@ student affairs, secretary, HR officer, accountant, cashier, gatekeeper (scan de
 teacher, board member, quality officer, parent, student. One person can hold several roles in
 the same establishment (one membership per role); their permissions are the union, and the web
 application offers a switch between the spaces those roles open (office, teacher, family). Each module's `PermissionContributor` says which roles get which
-permissions. The group administrator (`superAdmin` on the account) has every permission in
-every establishment; the first one is created at start-up from `NANYA_ADMIN_EMAIL` and
-`NANYA_ADMIN_PASSWORD` (`AdminBootstrap`).
+permissions.
+
+Above the establishment roles there are two administration levels (`core/admin`):
+
+- **Super administrator** (`superAdmin` on the account): every permission in every
+  establishment; the only one who creates establishments, switches modules and names or
+  removes administrators and other super administrators. There is always at least one, and
+  nobody removes their own rights. The first one is created at start-up from
+  `NANYA_ADMIN_EMAIL` and `NANYA_ADMIN_PASSWORD` (`AdminBootstrap`).
+- **Administrator** (`AdminGrant`): a scope (chosen establishments, or all of them including
+  future ones) and areas (`AdminDomain`: administration, enrolment, academics, finance,
+  access, read-only supervision), each a set of permissions. `TenantFilter` adds those
+  permissions in the establishments of the scope, without any membership. An administrator
+  cannot give themselves a role, cannot give a role whose permissions they do not hold, and
+  nobody but a super administrator changes the roles or password of an administration
+  account. Changes go to the audit log.
+
+`GET /api/group/overview` puts the establishments a super administrator or administrator
+reaches side by side (dashboard figures, pupils late with fees).
 
 ## Needs gathered in the field
 

@@ -38,9 +38,10 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt, AccountRepository accounts,
                                                    EstablishmentRepository establishments, MembershipRepository memberships,
                                                    PermissionRegistry permissions, ObjectMapper json,
-                                                   com.nanya.etablissement.core.org.Installation installation) throws Exception {
+                                                   com.nanya.etablissement.core.org.Installation installation,
+                                                   com.nanya.etablissement.core.admin.Administrators administrators) throws Exception {
         var jwtFilter = new JwtAuthenticationFilter(jwt, accounts);
-        var tenantFilter = new TenantFilter(establishments, memberships, permissions, json, installation);
+        var tenantFilter = new TenantFilter(establishments, memberships, permissions, json, installation, administrators);
         var editionFilter = new com.nanya.etablissement.core.org.EditionFilter(installation, json);
         http
                 .csrf(AbstractHttpConfigurer::disable)

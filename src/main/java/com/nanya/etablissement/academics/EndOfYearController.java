@@ -34,6 +34,7 @@ public class EndOfYearController {
     private final EstablishmentRepository establishments;
     private final Tenants tenants;
     private final TransactionTemplate transactions;
+    private final com.nanya.etablissement.core.admin.Administrators administrators;
 
     @Operation(summary = "Rapport de fin d'année : inscrits, absents, abandons, composés, admis, échoués, fourchettes de notes")
     @GetMapping("/end-of-year-report")
@@ -70,9 +71,15 @@ public class EndOfYearController {
             Establishment here = establishments.findById(TenantContext.id()).orElseThrow();
             rows.add(reports.compute(here.getName(), o));
         } else {
-            if (!AuthenticatedAccount.require().superAdmin()) {
-                throw new ForbiddenException("Réservé à l'administrateur du groupe");
+            // Every school of the group for a super administrator; for an administrator, the schools of
+            // their scope where their areas include seeing marks.
+            AuthenticatedAccount caller = AuthenticatedAccount.require();
+            var grant = caller.superAdmin() ? java.util.Optional.<com.nanya.etablissement.core.admin.AdminGrant>empty() : administrators.of(caller.id());
+            if (!caller.superAdmin() && grant.isEmpty()) {
+                throw new ForbiddenException("Réservé aux administrateurs");
             }
+            java.util.function.Predicate<Establishment> reachable = e -> caller.superAdmin()
+                    || administrators.permissions(grant.get(), e.getId()).contains("grades.view");
             UUID current = TenantContext.id();
             Map<String, CurrentTenant> sisters = Objects.requireNonNull(transactions.execute(s -> {
                 Establishment here = establishments.findById(current).orElseThrow();
@@ -80,6 +87,7 @@ public class EndOfYearController {
                 Map<String, CurrentTenant> found = new LinkedHashMap<>();
                 establishments.findAll().stream().filter(Establishment::isActive).filter(e -> e.has(ModuleKey.ACADEMICS))
                         .filter(e -> e.getId().equals(current) || (groupId != null && e.getGroup() != null && groupId.equals(e.getGroup().getId())))
+                        .filter(e -> e.getId().equals(current) || reachable.test(e))
                         .sorted(Comparator.comparing(Establishment::getName)).forEach(e -> found.put(e.getName(), tenants.of(e)));
                 return found;
             }));
