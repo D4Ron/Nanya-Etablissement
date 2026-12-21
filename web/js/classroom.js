@@ -85,10 +85,33 @@ ACT.publish=async d=>{ if(!confirm('Publier ces notes ? Les familles les verront
 V.resultats=async el=>{ const cl=await pickClass(), ps=await pickPeriod();
   if(!UI.cl||!UI.pe){ el.innerHTML=`${head('Pédagogie','Résultats et bulletins')}${empty('Il faut une classe et une période.')}`; return; }
   const r=await API.get(`/api/academics/classes/${UI.cl}/results`+q({periodId:UI.pe})), pr=App.can('reports.print');
-  el.innerHTML=`${head('Pédagogie','Résultats et bulletins')}${classBar(cl,periodSel(ps))}
+  el.innerHTML=`${head('Pédagogie','Résultats et bulletins')}${classBar(cl,periodSel(ps)+'<span class="sp"></span>'+btn('Rapport de fin d’année','btn-line','data-act="eoy"','dl'))}
   <section class="panel strip rise">${fig('Moyenne de la classe',r.classMean??0,2,'/20')}${fig('Élèves au-dessus de '+num(r.passMark),r.passed,0,'')}${fig('Élèves classés',r.students.length,0,'')}</section>
   ${panel('Moyennes','Seules les évaluations publiées comptent',table(['>Rang','Élève',...r.subjects.map(s=>'>'+esc(s.subject)+` <small class="muted">×${num(s.coefficient)}</small>`),'>Moyenne',''],r.students.map(s=>row(`<td class="right">${s.rank??'—'}</td><td>${esc(s.name)}</td>${r.subjects.map(c=>`<td class="right">${num(s.subjects[c.assignmentId])}</td>`).join('')}<td class="right"><b>${num(s.average)}</b></td><td class="right">${pr?btn('Bulletin','btn-text',`data-act="rcPdf" data-id="${s.studentId}"`):''}</td>`)),'Aucune note publiée pour cette période.'),'','pb flush')}`; };
 ACT.rcPdf=d=>API.pdf(`/api/academics/students/${d.id}/report-card?periodId=${UI.pe}`);
+
+/* End-of-year exam report for the inspection ("rapport de compo"): enrolled, absent, dropped out, sat, passed,
+   failed per level and sex, and the range of marks per subject. Shown here, downloaded as the Excel model. */
+ACT.eoy=async()=>{ const [cy,ps]=await Promise.all([D.cycles(),D.periods()]); const types=[...new Set(cy.filter(c=>c.type!=='PRESCHOOL').map(c=>c.type))];
+  const def=types.includes('LOWER_SECONDARY')?'LOWER_SECONDARY':types[0];
+  form('Rapport de fin d’année',`<p class="muted">Le rapport de compositions demandé par l’inspection : pour chaque niveau du cycle, inscrits, absents, abandons, élèves qui ont composé, admis et échoués (garçons, filles, total), puis la fourchette des notes par matière. Il s’ouvre ici et se télécharge au format Excel du modèle.</p>
+    ${fld('Cycle',pick('cycle',types.map(t=>[t,cy.find(c=>c.type===t).name]),def))}
+    ${fld('Période',pick('period',[['0','Année entière (moyenne des périodes)'],...ps.map(p=>[String(p.position),p.name])],'0'))}
+    <label class="chk"><input type="checkbox" name="compositionsOnly" checked> Compositions seulement (évaluations de type examen)</label>
+    ${App.me.superAdmin?'<label class="chk"><input type="checkbox" name="group"> Tous les établissements du groupe (une ligne chacun)</label>':''}`,
+    async v=>{ UI.eoyQ=q({cycle:v.cycle,period:v.period,compositionsOnly:v.compositionsOnly,group:v.group||false}); closeAll(); eoyShow(await API.get('/api/academics/end-of-year-report'+UI.eoyQ)); },'Voir le rapport',true); };
+const eoyN = c => `<td class="right">${c.g}</td><td class="right">${c.f}</td><td class="right"><b>${c.t}</b></td>`;
+const eoyP = (a,b) => b.t?num(a.t*100/b.t)+' %':'—';
+function eoyShow(r){ const one=r.establishments.length===1;
+  const body=r.establishments.map(e=>`${one?'':`<h4 style="margin:18px 0 6px">${esc(e.establishment)}</h4>`}${e.missingGender?`<p class="err">${e.missingGender} élève${e.missingGender>1?'s':''} sans sexe renseigné, non compté${e.missingGender>1?'s':''} : compléter leur fiche.</p>`:''}
+    ${table(['Niveau','>Inscrits G','>F','>T','>Absents G','>F','>T','>Abandons G','>F','>T','>Composé G','>F','>T','>Admis G','>F','>T','>% admis'],
+      [...e.levels,e.total].map(l=>row(`<td>${l.level==='TOTAL'?'<b>Total</b>':esc(l.level)}</td>${eoyN(l.enrolled)}${eoyN(l.absent)}${eoyN(l.dropped)}${eoyN(l.sat)}${eoyN(l.passed)}<td class="right"><b>${eoyP(l.passed,l.sat)}</b></td>`)),'Aucun niveau dans ce cycle.')}
+    ${e.ranges.filter(x=>x.sat.t).map(x=>`<h4 style="margin:14px 0 6px">Fourchettes — ${esc(x.level)}</h4>${table(['Matière','>≥ 10','>Min','>Max','>Moyenne','>0–6','>6–10','>10–15','>15–20'],x.subjects.map(s=>row(`<td>${esc(s.name)}</td><td class="right">${s.atLeastTen}</td><td class="right">${num(s.min)}</td><td class="right">${num(s.max)}</td><td class="right">${num(s.mean)}</td><td class="right">${s.below6}</td><td class="right">${s.from6to10}</td><td class="right">${s.from10to15}</td><td class="right">${s.from15to20}</td>`)),'Aucune matière.')}`).join('')}`).join('');
+  sheet(`<div class="paysheet"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h3>Rapport ${esc(r.scope==='Année entière'?'de fin d’année':r.scope)} ${esc(r.year)}</h3><p class="muted">${esc(r.cycle)} · ${r.compositionsOnly?'compositions seulement':'toutes les évaluations'} · admis à partir de ${num(r.passMark)}/20</p></div><button type="button" class="ibtn" data-close>${ic('x')}</button></div>
+    <div class="tools">${btn('Télécharger (Excel)','btn-ink','data-act="eoyXlsx"','dl')}</div>${body}</div>`,false); }
+ACT.eoyXlsx=async()=>{ try{ const res=await API.call('GET','/api/academics/end-of-year-report.xlsx'+UI.eoyQ,undefined,{raw:true}); const b=await res.blob();
+  const name=(/filename="([^"]+)"/.exec(res.headers.get('content-disposition')||'')||[])[1]||'rapport-fin-annee.xlsx';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }catch(e){ toast(e.message); } };
 
 V.deliberations=async el=>{ const cl=await pickClass(); if(!UI.cl){ el.innerHTML=`${head('Pédagogie','Délibérations')}${empty('Aucune classe.')}`; return; }
   const rows=await API.get(`/api/academics/classes/${UI.cl}/deliberation`);

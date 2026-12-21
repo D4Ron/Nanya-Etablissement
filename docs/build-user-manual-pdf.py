@@ -222,6 +222,24 @@ story.append(P(
     "Pédagogie, <b>Résultats et bulletins</b> : moyennes par matière et générale, rang, moyenne de la classe, "
     "nombre d'élèves au-dessus du seuil. Seules les évaluations publiées comptent. Bouton <b>Bulletin</b> sur "
     "chaque ligne (ou sur la fiche de l'élève) : le PDF à imprimer."))
+story.append(P(
+    "<b>Rapport de fin d'année</b> (bouton en haut de la même page) : le rapport de compositions demandé par "
+    "l'inspection. Choisissez le cycle (collège, lycée...), la période (l'année entière ou un trimestre) et si "
+    "seules les compositions comptent. Il s'affiche, puis <b>Télécharger (Excel)</b> donne le classeur au format du "
+    "modèle, avec ses deux feuilles :"))
+story += bullets([
+    "<b>RAPPORT</b> : pour chaque niveau puis au total, garçons, filles et total des inscrits, absents, abandons, "
+    "élèves qui ont composé, admis et échoués, et leurs pourcentages.",
+    "<b>FOURCHETTE</b> : pour chaque niveau et matière, la note la plus basse, la plus haute, la moyenne, et le "
+    "nombre d'élèves entre 0 et 6, 6 et 10, 10 et 15, 15 et 20.",
+])
+story.append(P(
+    "Les règles : un abandon est un élève sorti de l'établissement ; a composé l'élève qui a au moins une note sur "
+    "la période (même non publiée) ; est admis celui dont la moyenne atteint le seuil de passage, ou, pour l'année "
+    "entière, celui que la délibération a admis. Absents = inscrits − abandons − ont composé. Un élève sans sexe "
+    "renseigné n'est pas compté : l'écran le signale. Les cases vertes du classeur peuvent être corrigées à la "
+    "main, les totaux et pourcentages suivent. L'administrateur du groupe peut sortir le rapport de tous les "
+    "établissements du groupe, une ligne chacun."))
 story.append(P("6.4 Délibérations de fin d'année", "h3"))
 story.append(P(
     "Pédagogie, <b>Délibérations</b> : la moyenne annuelle et une décision proposée (admis, redouble...) "
