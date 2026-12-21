@@ -63,6 +63,26 @@ story.append(P(
     "iPad, le bouton explique comment faire dans Safari : <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>. "
     "L'application installée se met à jour toute seule."))
 
+story.append(P("Sans connexion", "h3"))
+story.append(P(
+    "Quand le réseau coupe, l'application reste utilisable sur l'appareil où l'on s'est déjà connecté : elle "
+    "montre les dernières données vues, avec un bandeau <b>Hors connexion · données du ...</b>. Les enseignants "
+    "peuvent continuer à <b>faire l'appel</b>, <b>saisir des notes</b> et <b>remplir le cahier de textes</b> : ces "
+    "enregistrements attendent sur l'appareil (le bandeau en donne le nombre) et partent seuls dès le retour de la "
+    "connexion, avec la date du jour où ils ont été faits. Les données sont alors actualisées. Chaque envoi n'est "
+    "compté qu'une fois, même s'il part deux fois."))
+story += bullets([
+    "Les paiements, les inscriptions, les comptes et le contrôle des badges demandent la connexion : ils ont "
+    "besoin de la réponse du serveur tout de suite.",
+    "Si le serveur refuse un enregistrement fait hors connexion (par exemple une note au-dessus du barème), le "
+    "bandeau le signale : <b>Voir</b> montre lequel, pour le refaire.",
+    "Les données gardées sur l'appareil sont effacées à la déconnexion. Les enregistrements pas encore envoyés "
+    "sont gardés et partent à la prochaine connexion du même compte.",
+    "Si la base de données principale de l'école tombe en panne, une base de secours prend le relais : les écrans "
+    "restent consultables, et l'appel, les notes et le cahier de textes attendent comme hors connexion. Les "
+    "personnes déjà connectées continuent ; une nouvelle connexion attend que le technicien ait rétabli la base.",
+])
+
 story.append(P("Qui voit quoi", "h3"))
 story.append(table([
     ["Rôle", "Espace et menus principaux", "Chapitres"],

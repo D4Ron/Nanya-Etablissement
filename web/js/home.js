@@ -17,6 +17,8 @@ const Home = {
       ['money','Frais et paiements','Caisse, bordereaux bancaires et paiement en ligne. Chaque échéance a sa couleur : vert, jaune, rouge.'],
       ['msg','Espace parents et élèves','Notes, absences, devoirs, emploi du temps et paiements, sur le téléphone.'],
       ['lock','Contrôle des entrées','Un badge par élève, vérifié au portail. Les retards de paiement peuvent bloquer l’entrée.'],
+      ['redo','Accessible hors connexion','Sans réseau, l’application s’ouvre et montre les dernières données. L’appel et les notes saisis hors ligne sont envoyés et tout est actualisé dès le retour de la connexion.'],
+      ['shield','Base de données de secours','Une copie de la base suit l’originale en permanence. Si la base principale tombe, les données restent consultables et la copie prend le relais.'],
     ];
     const people=[
       ['La direction','Une vue d’ensemble : effectifs, présences, résultats et encaissements du jour.'],

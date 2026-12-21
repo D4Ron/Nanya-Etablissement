@@ -72,6 +72,24 @@ tracking, family sign-up). Menus are built from the caller's permissions and the
 establishment's modules (`GET /api/me`), so a role never sees a screen it may not use.
 The design system (`styles.css`) is shared with the static demo in `demo/`.
 
+It is installable (manifest, service worker) and works offline (`web/js/offline.js`): every
+API read is kept in IndexedDB per account and shown, with a banner, when the network or the
+main database is down (network error or 502/503/504). Roll call, marks, the lesson log and
+notifications read are queued instead and replayed when the connection returns; each carries
+an `Idempotency-Key`, and `IdempotencyFilter` keeps the first answer per account and key for
+seven days, so a write sent twice is applied once. Payments, admissions, accounts and the gate
+are never queued.
+
+## Backup database
+
+`deploy/docker-compose.yml` runs `db-standby`, a PostgreSQL streaming replica of `db`
+(replication slot, `deploy/standby/`). The application's JDBC URL lists both with
+`targetServerType=preferPrimary`: while `db` is down it reads from the standby, and writes fail
+with SQL state 25006, which `GlobalExceptionHandler` turns into a 503 (the web app then queues
+classroom entries). Sign-in writes the login time, so new sign-ins wait for a primary.
+`promote-standby.sh` stops `db`, promotes the standby and leaves a marker that keeps the old
+`db` from starting again (no split brain); the installation guide (8.2) gives the way back.
+
 ## Roles
 
 Establishment roles come from memberships: director, academic officer, head of department,
@@ -120,5 +138,6 @@ From needs interviews with establishments, on top of the brief:
 
 ## Not built yet
 
-Offline site server; a payment provider for BIF (Burundi); e-mail sending (passwords are
+Offline site server (a local server in the school); automatic failover (promotion is one
+command, run by a person); e-mail sending (passwords are
 reset by the direction); WhatsApp notifications; HR, payroll and accounting modules.

@@ -6,7 +6,7 @@ mkdir -p /backups
 
 backup() {
   stamp=$(date -u +%Y%m%d-%H%M)
-  if pg_dump -h db -U nanya -d nanya -Fc -f "/backups/nanya-$stamp.dump"; then
+  if pg_dump -h db,db-standby -U nanya -d nanya -Fc -f "/backups/nanya-$stamp.dump"; then
     echo "backup: database ok ($stamp)"
   else
     rm -f "/backups/nanya-$stamp.dump"

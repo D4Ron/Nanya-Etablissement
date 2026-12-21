@@ -303,3 +303,12 @@ ol.steps li{margin:4px 0}
 .hm-foot .hm-in{flex-wrap:wrap}
 .hm-foot a{color:var(--ink-2);text-decoration:none}.hm-foot a:hover{color:var(--act)}
 @media (max-width:600px){.hm-contact{min-width:0;width:100%}}
+
+/* Offline banner */
+#offbar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:120;display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:calc(100% - 28px);padding:10px 16px;border-radius:12px;font-size:13.5px;box-shadow:0 6px 24px rgba(31,43,55,.14)}
+#offbar.is-off{background:#fbf1dc;color:#5e4515;border:1px solid #e8d2a3}
+#offbar.is-on{background:#e9f2ea;color:#2e5537;border:1px solid #c3dbc6}
+#offbar button{font:inherit;font-weight:600;text-decoration:underline;background:none;border:0;color:inherit;cursor:pointer;padding:0}
+#offbar[hidden]{display:none}
+
+@media (min-width:1100px){.hm-grid{grid-template-columns:repeat(4,1fr)}}

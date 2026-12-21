@@ -102,15 +102,17 @@ story.append(code(
 story.append(P("4.3 Remplir le fichier .env", "h3"))
 story.append(P(
     f"Ouvrez {C('/opt/nanya/deploy/.env')} (par exemple avec {C('nano .env')}) et remplissez au minimum les "
-    "réglages obligatoires. Générez les deux secrets avec ces commandes et collez chaque résultat :"))
+    "réglages obligatoires. Générez les trois secrets avec ces commandes et collez chaque résultat :"))
 story.append(code(
     "openssl rand -hex 24          # pour DB_PASSWORD",
-    "openssl rand -base64 48       # pour JWT_SECRET"))
+    "openssl rand -base64 48       # pour JWT_SECRET",
+    "openssl rand -hex 24          # pour REPLICATION_PASSWORD"))
 story.append(table([
     ["Réglage", "Valeur"],
     ["<b>APP_DOMAIN</b>", "Le domaine, sans https:// (ecole.example.tg)."],
     ["<b>DB_PASSWORD</b>", "Le premier secret généré."],
     ["<b>JWT_SECRET</b>", "Le second secret généré."],
+    ["<b>REPLICATION_PASSWORD</b>", "Le troisième (lettres et chiffres seulement) : la base de secours s'en sert pour copier la base (chap. 8.2)."],
     ["<b>NANYA_ADMIN_EMAIL</b>", "L'e-mail du premier super administrateur."],
     ["<b>NANYA_ADMIN_PASSWORD</b>", "Son mot de passe provisoire (8 caractères au moins), à changer à la première connexion."],
 ], [150, CONTENT_W - 150]))
@@ -124,7 +126,7 @@ story.append(P(
     "La première construction prend 5 à 10 minutes. L'application est prête quand le journal affiche "
     f"{C('Started NanyaEtablissementApplication')} et {C('Group administrator ... created')}. Vérifiez ensuite :"))
 story.append(code(
-    "docker compose ps                # app, db, caddy, backup, offsite : Up (healthy pour app et db)",
+    "docker compose ps                # app, db, db-standby, caddy, backup, offsite : Up",
     "curl -s https://ecole.example.tg/actuator/health     # {\"status\":\"UP\"}"))
 story.append(P("4.5 Première connexion", "h3"))
 story += steps([
@@ -258,7 +260,8 @@ story += bullets([
 ])
 
 # 8 -------------------------------------------------------------------------------------
-story += section("8. Sauvegardes et restauration")
+story += section("8. Sauvegardes, base de secours et restauration")
+story.append(P("8.1 Sauvegardes de chaque nuit", "h3"))
 story.append(P(
     f"Le service {C('backup')} fait chaque nuit (vers 2 h UTC, réglable par {C('BACKUP_HOUR')}) une copie de la "
     f"base ({C('nanya-AAAAMMJJ-HHMM.dump')}) et des fichiers envoyés ({C('files-AAAAMMJJ-HHMM.tar.gz')}) dans "
@@ -280,6 +283,52 @@ story.append(code(
 story.append(tip(
     "Essayer la restauration une fois par trimestre",
     "Sur une autre machine ou un serveur de test : une sauvegarde jamais restaurée n'est qu'un espoir."))
+
+story.append(P("8.2 Base de données de secours", "h3"))
+story.append(P(
+    f"Le service {C('db-standby')} est une <b>copie vivante</b> de la base : il la recopie au premier démarrage, "
+    "puis reçoit chaque modification en continu (réplication PostgreSQL), avec quelques secondes de retard au plus. "
+    "Il ne fait que lire. L'application connaît les deux bases : si la base principale ne répond plus, elle lit "
+    "sur la copie, les écrans restent consultables et les enregistrements sont refusés avec un message clair "
+    "(l'appel et les notes saisis dans l'application web attendent sur l'appareil et partent plus tard). "
+    "Les sauvegardes de la nuit utilisent aussi la copie si la base principale est arrêtée. Pendant ce temps, les "
+    "personnes déjà connectées continuent, mais une nouvelle connexion (qui note l'heure de connexion) et un "
+    "redémarrage de l'application demandent une base qui écrit : réparez la base principale ou basculez."))
+story.append(code(
+    "docker compose exec db psql -U nanya -d nanya -c \\",
+    "    \"select state, replay_lag from pg_stat_replication\"      # state = streaming",
+    heading="Vérifier que la copie suit"))
+story.append(P(
+    "<b>Si la base principale est perdue</b> (disque, corruption), la copie devient la base principale :"))
+story.append(code("cd /opt/nanya/deploy && sh promote-standby.sh", heading="Basculer sur la base de secours"))
+story.append(P(
+    "Le script arrête l'ancienne base, promeut la copie et note la bascule dans "
+    f"{C('deploy/standby/state/promoted')}. L'application retrouve la base d'elle-même en une minute environ "
+    f"({C('docker compose restart app')} pour aller plus vite). Ensuite, l'ancienne base <b>refuse de démarrer</b> : "
+    "deux bases principales recevraient chacune des données différentes."))
+story.append(P("<b>Revenir à la normale</b> (une fois la cause réparée), pendant une heure calme :"))
+story += steps([
+    f"{C('docker compose stop app')} (plus aucune écriture), puis sauvegarde de la copie promue : "
+    f"{C('docker compose exec -T db-standby pg_dump -U nanya -d nanya -Fc > backups/bascule.dump')}.",
+    f"Supprimez l'ancienne base et sa marque : {C('docker compose rm -sf db')}, "
+    f"{C('docker volume rm nanya_db')} et {C('rm standby/state/promoted')}.",
+    f"{C('docker compose up -d db')}, attendez « healthy » ({C('docker compose ps db')}), puis restaurez : "
+    f"{C('docker compose exec -T db pg_restore -U nanya -d nanya --no-owner < backups/bascule.dump')}.",
+    f"Recréez la copie : {C('docker compose rm -sf db-standby')}, {C('docker volume rm nanya_db_standby')}, "
+    f"{C('docker compose up -d')}. Vérifiez « streaming » comme ci-dessus.",
+])
+story.append(callout(
+    "Ce que la base de secours ne remplace pas",
+    "Sur le même serveur, elle protège d'une base abîmée, pas de la perte du serveur : gardez la copie externe "
+    "des sauvegardes (8.1). Pour se protéger de la perte du serveur, faites tourner db-standby sur un second "
+    "serveur (PRIMARY_HOST = adresse du premier, port 5432 ouvert à ce seul serveur). Une erreur de saisie est "
+    "aussi copiée sur la base de secours : seule une sauvegarde permet de revenir en arrière. "
+    "Prévoyez le double d'espace disque pour la base (40 Go suffisent pour plusieurs milliers d'élèves).",
+    ))
+story.append(tip(
+    "Serveur installé avant la base de secours",
+    f"Ajoutez REPLICATION_PASSWORD à .env, puis {C('docker compose up -d')} et "
+    f"{C('docker compose exec db sh /standby/primary-setup.sh')} : la copie démarre seule ensuite."))
 
 # 9 -------------------------------------------------------------------------------------
 story += section("9. Mises à jour et surveillance")
@@ -320,6 +369,7 @@ story.append(table([
     ["SMS", "Créer l'accès d'un parent de test : le code arrive par SMS."],
     ["Sauvegardes", "Après une nuit : fichiers dans deploy/backups et dans le stockage externe."],
     ["Restauration", "Une restauration faite une fois, sur une autre machine."],
+    ["Base de secours", "pg_stat_replication indique « streaming » (chap. 8.2)."],
     ["Paiement en ligne", "Un paiement de test de bout en bout (si FedaPay, iHela ou Dalapay est utilisé)."],
     ["Badges", "Si le module est utilisé : une carte imprimée passe au lecteur de l'accueil et au scanner fixe."],
     ["Surveillance", "/actuator/health ajouté à un service d'alerte."],
@@ -331,6 +381,7 @@ story.append(table([
     ["Réglage", "Rôle", "Valeur conseillée"],
     ["<b>APP_DOMAIN</b>", "Adresse de l'application.", "Obligatoire. ecole.example.tg"],
     ["<b>DB_PASSWORD</b>", "Mot de passe de la base.", "Obligatoire. openssl rand -hex 24. Ne plus le changer ensuite (chap. 6)."],
+    ["<b>REPLICATION_PASSWORD</b>", "Copie de la base vers la base de secours.", "Obligatoire. openssl rand -hex 24 (lettres et chiffres)."],
     ["<b>JWT_SECRET</b>", "Signe les connexions.", "Obligatoire. openssl rand -base64 48."],
     ["<b>NANYA_ADMIN_EMAIL</b> / <b>NANYA_ADMIN_PASSWORD</b>", "Premier super administrateur.", "Au premier démarrage seulement, puis supprimer."],
     ["<b>NANYA_EDITION</b>", "Modules installés.", "ETABLISSEMENT."],

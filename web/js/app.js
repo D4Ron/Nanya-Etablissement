@@ -13,6 +13,7 @@ const App = {
     if(location.hash.startsWith('#/inscription/')||location.hash.startsWith('#/acces-famille')) return Pub.route();
     if(!API.token) return location.hash==='#/connexion'?this.showLogin():Home.show();
     try{ this.me=await API.get('/api/me',{noEst:true}); }catch{ return location.hash==='#/connexion'?this.showLogin():Home.show(); }
+    Offline.paint(); setTimeout(()=>Offline.sync(),1500);
     if(this.me.mustChangePassword) return this.showPasswordChange(true);
     await this.enter();
   },
@@ -130,7 +131,7 @@ const App = {
       <p class="lg-msg" id="lgMsg"></p><button class="btn btn-ink btn-lg" type="submit">Enregistrer</button></form>`;
     $('#pwForm').addEventListener('submit',async e=>{ e.preventDefault(); try{ await API.post('/api/me/password',values(e.target),{noEst:true}); this.me=await API.get('/api/me',{noEst:true}); toast('Mot de passe enregistré'); await this.enter(); }catch(x){ $('#lgMsg').textContent=x.message; } });
   },
-  signOut(msg){ API.token=null; this.me=null; this.E=null; history.replaceState(null,'',location.pathname+'#/connexion'); this.showLogin(msg||''); },
+  signOut(msg){ Offline.forget(); localStorage.removeItem('nanya.uid'); API.token=null; this.me=null; this.E=null; history.replaceState(null,'',location.pathname+'#/connexion'); this.showLogin(msg||''); },
 
   /* ---------- Notifications ---------- */
   async bell(){ try{ const n=(await API.get('/api/notifications/unread-count')).count; $$('[data-bell] .dot').forEach(d=>{ d.hidden=!n; d.textContent=n>9?'9+':n; }); }catch{} },

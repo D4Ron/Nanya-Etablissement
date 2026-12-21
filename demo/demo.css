@@ -139,3 +139,8 @@ table.rep th,table.rep td{padding:8px 7px;font-size:13px}table.rep tr.tot td{fon
 .tb-install{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;font-size:13px}.tb-install[hidden]{display:none}
 @media (max-width:700px){.tb-install{padding:7px}.tb-install span{display:none}.chk-grid{grid-template-columns:1fr}.idcs{grid-template-columns:1fr}}
 ol.steps{margin:6px 0 16px;padding-left:20px;line-height:1.6}
+
+/* Selling points under the sign-in headline */
+.lg-perks{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.lg-perks li{padding-left:14px;border-left:2px solid var(--accent,#b8893a)}
+.lg-perks b{display:block;color:var(--ink);font-weight:600}

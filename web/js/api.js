@@ -14,9 +14,16 @@ const API = {
     if(formData) payload=formData;
     else if(text){ h['Content-Type']='text/plain'; payload=body; }
     else if(body!==undefined){ h['Content-Type']='application/json'; payload=JSON.stringify(body); }
+    // Offline: reads fall back to the copy kept on this device, classroom writes wait in a queue (offline.js).
+    const est=noEst?null:this.est, kept=method==='GET'&&!raw&&path.startsWith('/api/')&&!path.startsWith('/api/auth/');
+    const label=method!=='GET'&&!formData&&!text&&Offline.queueable(method,path.split('?')[0]), key=label?Offline.newKey():null;
+    if(key) h['Idempotency-Key']=key;
+    const fallback=async()=>{ if(kept){ const c=await Offline.recall(path,est); if(c){ Offline.stale(c.at); return {data:c.data}; } }
+      if(label){ await Offline.enqueue(method,path,body,est,key,label); return {data:{queued:true}}; } return null; };
     let res;
     try{ res=await fetch(path,{method,headers:h,body:payload}); }
-    catch{ throw new ApiError('Le serveur ne répond pas. Vérifiez la connexion internet.',0); }
+    catch{ const f=await fallback(); if(f) return f.data; throw new ApiError('Le serveur ne répond pas. Vérifiez la connexion internet.',0); }
+    if(res.status===502||res.status===503||res.status===504){ const f=await fallback(); if(f) return f.data; }
     if(res.status===401&&!path.startsWith('/api/auth/')){ App.signOut('Votre session a expiré. Reconnectez-vous.'); throw new ApiError('Session expirée',401); }
     if(!res.ok){ let m='Erreur '+res.status, fields=null;
       try{ const j=await res.json(); m=j.message||m; fields=j.fieldErrors; }catch{}
@@ -25,7 +32,10 @@ const API = {
     if(raw) return res;
     if(res.status===204) return null;
     const ct=res.headers.get('content-type')||'';
-    return ct.includes('json')?res.json():res.text();
+    if(!ct.includes('json')) return res.text();
+    const data=await res.json();
+    if(kept){ if(path==='/api/me'&&data?.id) localStorage.setItem('nanya.uid',data.id); Offline.keep(path,est,data); Offline.fresh(); }
+    return data;
   },
   get(p,o){ return this.call('GET',p,undefined,o); },
   post(p,b,o){ return this.call('POST',p,b===undefined?{}:b,o); },

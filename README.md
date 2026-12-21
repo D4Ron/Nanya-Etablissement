@@ -12,11 +12,12 @@ server. Each establishment switches on the modules it needs. Architecture:
 |---|---|
 | Installing it on a VPS | [docs/Nanya-Etablissement-Installation.pdf](docs/Nanya-Etablissement-Installation.pdf) |
 | Using it (direction, secretariat, teachers, families...) | [docs/Nanya-Etablissement-Manuel-utilisateur.pdf](docs/Nanya-Etablissement-Manuel-utilisateur.pdf) |
+| What remains before parents can pay online (FedaPay, iHela, Dalapay) | [docs/Nanya-Etablissement-Paiements-a-faire.pdf](docs/Nanya-Etablissement-Paiements-a-faire.pdf) |
 | Moving from the Laravel version | [docs/REPLACEMENT.md](docs/REPLACEMENT.md) |
 | Trying it without installing anything | https://nanya-etablissement.vercel.app (static demo, fictitious data, `demo/`) |
 
-The two PDFs are generated: edit `docs/build-installation-pdf.py` or
-`docs/build-user-manual-pdf.py`, then run it (`pip install reportlab`).
+The PDFs are generated: edit `docs/build-installation-pdf.py`, `docs/build-user-manual-pdf.py`
+or `docs/build-paiements-pdf.py`, then run it (`pip install reportlab`).
 
 Spring Boot 4.2 (Java 17), Spring Security + JWT, JPA / Hibernate 7, Flyway, PostgreSQL 16
 (H2 in development and tests). The web application (`web/`) is plain HTML, CSS and
@@ -69,19 +70,21 @@ server checks again on every call.
 .\mvnw test
 ```
 
-48 tests through the HTTP API on the demo data: sign-in by e-mail or phone, attempt limit,
+50 tests through the HTTP API on the demo data: sign-in by e-mail or phone, attempt limit,
 permissions per role, module switches enforced by the server, editions, audit log without
 secrets, separation of establishments; enrolment with a parent, roll call texting the family,
 teacher scope, marks published to families only, report-card PDF, timetable clashes, desk,
 bank-slip and online payments, arrears, university jury and transcript, online
 pre-registration, family sign-up by SMS code, spreadsheet import, privacy export; fee
 colours, waivers and reminders, badges refused at the gate when fees are late and blocking
-is on, fixed scanners with their own key, people with several roles; super administrators and administrators limited to areas and establishments, without escalation; the end-of-year report.
+is on, fixed scanners with their own key, people with several roles; super administrators and administrators limited to areas and establishments, without escalation; the end-of-year report; classroom entries sent again after a time offline
+applied once, and a read-only (standby) database answered with a 503.
 
 ## Deploy
 
-`Dockerfile` builds the application; `deploy/` runs it with PostgreSQL, Caddy (HTTPS) and
-nightly backups copied off the server. Steps: the installation guide above.
+`Dockerfile` builds the application; `deploy/` runs it with PostgreSQL, a standby copy of the
+database that follows it continuously and can take over (`deploy/promote-standby.sh`), Caddy
+(HTTPS) and nightly backups copied off the server. Steps: the installation guide above.
 
 ## Adding a module
 

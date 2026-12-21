@@ -1,0 +1,1 @@
+# Written by promote-standby.sh after a failover; keeps the old main database from starting.

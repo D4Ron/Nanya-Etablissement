@@ -50,7 +50,7 @@ V.presences=async el=>{ const cl=await myClasses(); UI.day=UI.day||today();
     return row(`<td>${person(p.firstName+' '+p.lastName,p.matricule)}</td><td>${canRec?`<select class="cell" name="s_${p.id}">${opts(enumOpts(L.att),s)}</select>`:esc(L.att[s])}</td><td>${canRec?`<input class="cell" name="m_${p.id}" value="${r?.minutesLate??''}" inputmode="numeric">`:(r?.minutesLate??'')}</td><td>${canRec?`<input class="cell" style="width:180px;text-align:left" name="r_${p.id}" value="${esc(r?.reason||'')}">`:esc(r?.reason||'')}</td><td class="right">${r&&r.status!=='PRESENT'?(r.justified?st('ok','Justifiée'):canJust?btn('Justifier','btn-text',`data-act="justify" data-id="${r.id}"`):''):''}</td>`); }),'Aucun élève dans cette classe.')+(canRec?`<div style="padding:12px 16px;display:flex;gap:10px;align-items:center">${btn('Enregistrer l’appel','btn-ink','type="submit"','check')}<span class="muted">Les familles des absents sont prévenues par SMS.</span><p class="err" id="fErr"></p></div>`:''),'','pb flush')}${canRec?'</form>':''}`;
   V._roll=pupils; };
 FORMS.roll=async v=>{ const marks=V._roll.map(p=>({studentId:p.id,status:v['s_'+p.id],minutesLate:nn(v['m_'+p.id]),reason:nn(v['r_'+p.id])}));
-  const r=await API.post('/api/academics/attendance',{classId:UI.cl,date:UI.day,marks}); toast(`Appel enregistré${r.familiesTexted?` · ${r.familiesTexted} famille(s) prévenue(s)`:''}`); App.reload(); };
+  const r=await API.post('/api/academics/attendance',{classId:UI.cl,date:UI.day,marks}); if(r?.queued) return; toast(`Appel enregistré${r.familiesTexted?` · ${r.familiesTexted} famille(s) prévenue(s)`:''}`); App.reload(); };
 ACT.justify=d=>form('Justifier l’absence',fld('Motif',inp('reason','','required placeholder="Certificat médical…"')),async v=>{ await API.post(`/api/academics/attendance/${d.id}/justify`+q({reason:v.reason})); closeAll(); toast('Absence justifiée'); App.reload(); });
 
 /* ---------------- Grades ---------------- */
@@ -78,7 +78,7 @@ async function gradeSheet(el,id){ const cl=await myClasses(), list=await API.get
   V._gr={id,grades,max:a?.maxScore}; }
 FORMS.grades=async v=>{ const {id,grades,max}=V._gr; const body=grades.map(g=>{ const s=v['n_'+g.studentId].replace(',','.'); return {studentId:g.studentId,score:s===''?null:+s,absent:!!v['a_'+g.studentId],comment:nn(v['c_'+g.studentId])}; });
   const bad=body.find(b=>b.score!==null&&(isNaN(b.score)||b.score<0||(max&&b.score>max))); if(bad) return err(`Une note n’est pas valable (0 à ${num(max)}).`);
-  await API.put(`/api/academics/assessments/${id}/grades`,body); toast('Notes enregistrées'); App.reload(); };
+  const r=await API.put(`/api/academics/assessments/${id}/grades`,body); if(r?.queued) return; toast('Notes enregistrées'); App.reload(); };
 ACT.publish=async d=>{ if(!confirm('Publier ces notes ? Les familles les verront et recevront un SMS.')) return; const r=await API.post(`/api/academics/assessments/${d.id}/publish`); toast(`Notes publiées · moyenne ${num(r.statistics?.mean)} · ${r.familiesTexted} SMS`); App.reload(); };
 
 /* ---------------- Results and report cards ---------------- */
@@ -153,4 +153,4 @@ V.classes=async el=>{ const asg=await mine();
 ACT.notesFor=d=>{ UI.cl=d.c; App.go('notes'); };
 ACT.lessons=async d=>{ const l=await API.get(`/api/academics/assignments/${d.id}/lessons`);
   form(`Cahier de textes · ${esc(d.n)}`,`${l.slice(0,5).map(x=>`<p style="margin:4px 0"><b>${day(x.taughtOn)}</b> ${esc(x.title)}${x.homework?`<br><small class="muted">Devoir pour le ${day(x.homeworkDueOn)} : ${esc(x.homework)}</small>`:''}</p>`).join('')||'<p class="muted">Rien encore.</p>'}<h4 style="margin:14px 0 4px">Nouvelle séance</h4>${fld('Date',inp('taughtOn',today(),'type="date"'))}${fld('Titre',inp('title','','required'))}${fld('Contenu',area('content'))}${fld('Devoir à faire',area('homework'))}${fld('Pour le',inp('homeworkDueOn','','type="date"'))}<p class="muted">Le devoir apparaît dans l’espace des familles.</p>`,
-  async v=>{ await API.post('/api/academics/lessons',{assignmentId:d.id,taughtOn:nn(v.taughtOn),title:v.title,content:nn(v.content),homework:nn(v.homework),homeworkDueOn:nn(v.homeworkDueOn)}); closeAll(); toast('Séance enregistrée'); },'Enregistrer',false); };
+  async v=>{ const r=await API.post('/api/academics/lessons',{assignmentId:d.id,taughtOn:nn(v.taughtOn),title:v.title,content:nn(v.content),homework:nn(v.homework),homeworkDueOn:nn(v.homeworkDueOn)}); closeAll(); if(!r?.queued) toast('Séance enregistrée'); },'Enregistrer',false); };
