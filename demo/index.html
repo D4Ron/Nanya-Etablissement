@@ -6,11 +6,17 @@
 <title>Nanya Établissement — Démonstration</title>
 <meta name="description" content="Nanya Établissement — gestion scolaire et universitaire, du préscolaire à l'université. Maquette de démonstration, données fictives.">
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
+<meta name="theme-color" content="#f6f4ef">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nanya">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=14">
-<link rel="stylesheet" href="demo.css?v=14">
+<link rel="stylesheet" href="demo.css?v=16">
 <meta name="color-scheme" content="light">
 </head>
 <body class="r-admin">
@@ -70,6 +76,7 @@
     <div class="field"><label for="lgPw">Mot de passe</label><input id="lgPw" type="password" value="demonstration"></div>
     <button class="btn btn-ink btn-lg" type="submit" id="lgBtn">Se connecter</button>
     <button class="btn btn-line btn-lg" type="button" data-act="tours">Suivre une visite guidée</button>
+    <button class="btn btn-text js-install" type="button" data-act="install" hidden>Installer l’application</button>
     <div class="lg-foot"><span>Maquette de démonstration — aucune donnée réelle</span><span>Français · Togo · Burundi</span></div>
   </form>
 </section>
@@ -87,6 +94,7 @@
       <button class="ibtn burger" id="burger" aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gSearch" placeholder="Rechercher un élève, un matricule, une classe"></div>
       <div class="tb-r">
+        <button class="btn btn-line tb-install js-install" type="button" data-act="install" aria-label="Installer l’application" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Installer l’application</span></button>
         <button class="ibtn" data-bell aria-label="Notifications"><svg class="i" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="dot"></span></button>
         <div class="me" id="meA"></div>
         <button class="ibtn" data-logout aria-label="Déconnexion"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
@@ -102,6 +110,7 @@
     <div class="f-bar">
       <div class="f-brand"><span class="mark" style="width:32px;height:32px"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M9.5 4v16M14.5 4v16M5 9.5h14M5 14.5h14" stroke-width="2.4" stroke-linecap="round"/></svg></span><div><b>NANYA</b><small id="fSpace">Espace parent</small></div></div>
       <div class="tb-r">
+        <button class="btn btn-line tb-install js-install" type="button" data-act="install" aria-label="Installer l’application" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Installer l’application</span></button>
         <button class="ibtn" data-bell aria-label="Notifications"><svg class="i" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="dot"></span></button>
         <div class="me" id="meF"></div>
         <button class="ibtn" data-logout aria-label="Déconnexion"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
@@ -124,10 +133,12 @@
 
 <script src="js/core.js?v=13"></script>
 <script src="js/kept.js?v=13"></script>
-<script src="js/data.js?v=13"></script>
-<script src="js/admin.js?v=13"></script>
+<script src="js/data.js?v=16"></script>
+<script src="js/admin.js?v=16"></script>
 <script src="js/portals.js?v=13"></script>
-<script src="js/main.js?v=13"></script>
+<script src="js/main.js?v=16"></script>
 <script src="js/modules.js?v=15"></script>
+<script src="js/extras.js?v=16"></script>
+<script src="js/install.js?v=16"></script>
 </body>
 </html>

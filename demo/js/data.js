@@ -90,8 +90,8 @@ const uid = () => S.uid++;
 const today = () => dKey(S.now);
 
 /* ---------------- fees, payments ---------------- */
-const TR = ['2026-09-01','2026-10-15','2027-01-15','2027-04-15'], TRN=['Inscription','1re tranche','2e tranche','3e tranche'];
-const FEE = {'Préscolaire':[25000,50000,40000,25000],'Primaire':[25000,65000,45000,45000],'Collège':[35000,100000,85000,65000],'Lycée':[40000,120000,100000,80000]};
+const TR = ['2026-09-01','2026-10-15','2027-01-15','2027-04-15','2026-12-15'], TRN=['Inscription','1re tranche','2e tranche','3e tranche','Frais d’examen'];
+const FEE = {'Préscolaire':[25000,50000,40000,25000],'Primaire':[25000,65000,45000,45000],'Collège':[35000,100000,85000,65000,5000],'Lycée':[40000,120000,100000,80000,5000]};
 const TRU = ['2026-10-05','2027-01-15','2027-04-30'];
 const progFees = p => (PROG[p]||S.progs.find(x=>x.n===p)?.v||[0,0,[300000,200000,100000]])[2];
 function feesOf(s){ const c=C_(s); const f = c.cycle==='Université' ? progFees(c.prog).map((a,i)=>[TRN[i+1],TRU[i],a]) : FEE[c.cycle].map((a,i)=>[TRN[i],TR[i],a]);
@@ -109,7 +109,15 @@ const BASEP = [], PAID = [];
 const BASEPAID = PAID.slice();
 const allPays = () => BASEP.concat(S.pays);
 const paid = s => PAID[s.id]||0, balance = s => Math.max(0,annual(s)-paid(s)), overdue = s => Math.max(0,dueNow(s)-paid(s));
-const payState = s => { const o=overdue(s); return o===0?['ok','À jour']:o>annual(s)*.25?['bad','Impayé']:['warn','Partiel']; };
+/* Fee colour (same rule as the platform): red = an instalment is past due beyond the grace days,
+   yellow = one falls due within the warning window (or is past due within the grace days), green = up to date. */
+const FS = () => S.fs ??= {warn:7, grace:0, block:true};
+function standing(s){ const d=at(today()); let p=paid(s); for(const f of feesOf(s)){ if(p>=f[2]){ p-=f[2]; continue; }
+    const days=Math.round((at(f[1])-d)/864e5);
+    if(days<0) return -days>FS().grace?['bad','En retard',f]:['warn',`Échue le ${dm(at(f[1]))}`,f];
+    return days<=FS().warn?['warn',`Échéance le ${dm(at(f[1]))}`,f]:['ok','À jour',f]; }
+  return ['ok','Tout payé',null]; }
+const payState = s => standing(s).slice(0,2);
 const cash = (n,campus) => fmt(Math.round(n))+' '+CAMPUS[campus].cur;
 
 /* ---------------- subjects, grades ---------------- */

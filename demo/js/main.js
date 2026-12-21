@@ -177,7 +177,7 @@ const TOURS=[
   {r:'parent',go:'accueil',pre:()=>kidI=0,at:'.trio',t:'La famille voit la note',d:'La moyenne et le rang d’Akossiwa sont recalculés.'},
   {r:'parent',go:'resultats',pre:()=>kidI=0,at:'.f-sec',t:'Le bulletin est à jour',d:'Il s’imprime ou s’enregistre en PDF.',b:'Ouvrir le bulletin',do:()=>bulletin(AKO.id)}]},
  {t:'Un parent paie en ligne',d:'Du téléphone du parent à la comptabilité.',s:[
-  {r:'parent',go:'paiements',pre:()=>kidI=0,at:'.trio',t:'Le parent consulte son solde',d:'Échéances, montants déjà payés, reçus.',b:'Payer 85 000 FCFA',do:()=>{ const d=nextDue(AKO); if(d) doPay(AKO.id,Math.min(d[2],85000),'T-Money','En ligne'); refresh(); }},
+  {r:'parent',go:'paiements',pre:()=>kidI=0,at:'.trio',t:'Le parent consulte son solde',d:'Échéances, montants déjà payés, reçus.',b:'Payer 85 000 FCFA',do:()=>{ const d=nextDue(AKO); if(d) doPay(AKO.id,Math.min(balance(AKO),85000),'T-Money','En ligne'); refresh(); }},
   {r:'accountant',go:'fin',at:'.panel table',t:'La comptabilité le voit',d:'Le paiement arrive en tête de liste, avec son reçu. Rien à ressaisir.'},
   {r:'admin',go:'dash',at:'.strip',t:'Les chiffres de la direction suivent',d:'Encaissé et impayés sont recalculés.'}]},
  {t:'Une nouvelle inscription',d:'Un dossier incomplet est bloqué, puis complété.',s:[
