@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const CACHE = 'nanya-demo-v17';
+const CACHE = 'nanya-demo-v18';
 // Only unversioned files here; the versioned CSS and JS are cached as they are fetched.
 const SHELL = ['/', '/index.html', '/manifest.json', '/favicon.png', '/img/app/icon-192.png', '/img/brand/nece-on-light.png'];
 

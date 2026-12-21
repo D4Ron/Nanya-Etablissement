@@ -20,5 +20,5 @@ rules), so changes to the platform don't reach it by themselves.
   `js/portals.js` (teacher and family spaces), `js/main.js` (roles, routing, forms, live
   activity, tours), `js/modules.js` (modules screen), `js/extras.js` (fee colours, badges and entry control, several
   roles for one person, administrators, group view, end-of-year report, iHela/Lumicash),
-  `js/install.js` + `manifest.json` + `sw.js` (install as an app), `demo.css` (light
+  `js/install.js` + `manifest.json` + `sw.js` (install as an app; the demo opens without a network), `js/offline.js` ("Couper le réseau" in the demo bar: entries and SMS wait, then go when the network returns, as in the platform), `demo.css` (light
   theme and demo additions over `styles.css`)

@@ -12,12 +12,13 @@ server. Each establishment switches on the modules it needs. Architecture:
 |---|---|
 | Installing it on a VPS | [docs/Nanya-Etablissement-Installation.pdf](docs/Nanya-Etablissement-Installation.pdf) |
 | Using it (direction, secretariat, teachers, families...) | [docs/Nanya-Etablissement-Manuel-utilisateur.pdf](docs/Nanya-Etablissement-Manuel-utilisateur.pdf) |
+| Updating a server already installed (payment APIs, backup database) | [docs/Nanya-Etablissement-Mise-a-jour-deploiement.pdf](docs/Nanya-Etablissement-Mise-a-jour-deploiement.pdf) |
 | What remains before parents can pay online (FedaPay, iHela, Dalapay) | [docs/Nanya-Etablissement-Paiements-a-faire.pdf](docs/Nanya-Etablissement-Paiements-a-faire.pdf) |
 | Moving from the Laravel version | [docs/REPLACEMENT.md](docs/REPLACEMENT.md) |
 | Trying it without installing anything | https://nanya-etablissement.vercel.app (static demo, fictitious data, `demo/`) |
 
-The PDFs are generated: edit `docs/build-installation-pdf.py`, `docs/build-user-manual-pdf.py`
-or `docs/build-paiements-pdf.py`, then run it (`pip install reportlab`).
+The PDFs are generated: edit `docs/build-installation-pdf.py`, `docs/build-user-manual-pdf.py`,
+`docs/build-paiements-pdf.py` or `docs/build-mise-a-jour-pdf.py`, then run it (`pip install reportlab`).
 
 Spring Boot 4.2 (Java 17), Spring Security + JWT, JPA / Hibernate 7, Flyway, PostgreSQL 16
 (H2 in development and tests). The web application (`web/`) is plain HTML, CSS and
