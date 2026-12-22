@@ -35,7 +35,8 @@ story.append(table([
     ["Base de données de secours", "Nouveau service db-standby, nouveau secret REPLICATION_PASSWORD, double d'espace disque.",
      "Oui : le démarrage s'arrête sans REPLICATION_PASSWORD."],
     ["Usage hors connexion, administrateurs, rapport de fin d'année",
-     "Deux nouvelles tables (V9, V10), créées seules au démarrage.", "Automatique."],
+     "Migrations V9 à V11, appliquées seules au démarrage. Un administrateur qui avait « Tous les établissements » est "
+     "rattaché à chacun de ceux qui existent.", "Automatique."],
 ], [150, 230, CONTENT_W - 380]))
 
 # 1 -------------------------------------------------------------------------------------

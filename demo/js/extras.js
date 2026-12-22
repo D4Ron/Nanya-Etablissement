@@ -4,16 +4,18 @@
    Loaded after main.js, like modules.js: it adds roles, screens and actions to the existing ones. */
 'use strict';
 S.pass ??= [];
-S.admins ??= [{id:1,n:'Yawa Kpodar',d:['FINANCE','SUPERVISION'],all:true,c:[],note:'Direction financière du groupe'},
-              {id:2,n:'Edem Lawson',d:['ENROLMENT'],all:false,c:['tokoin','agoe'],note:'Scolarité, campus de Lomé'}];
+S.admins ??= [{id:1,n:'Yawa Kpodar',d:['FINANCE','SUPERVISION'],c:['tokoin'],note:'Direction financière, Tokoin'},
+              {id:2,n:'Edem Lawson',d:['ENROLMENT'],c:['tokoin','agoe'],note:'Scolarité, campus de Lomé'}];
+// An administrator is attached to named schools; a state saved before that rule may still say "all".
+S.admins.forEach(a=>{ if(!a.all) return; if(a.id===1){ a.c=['tokoin']; a.note='Direction financière, Tokoin'; } else a.c=Object.keys(CAMPUS); delete a.all; });
 const YAO = who('Yao Kpodar');
 const colourOf = s => ({ok:'Vert',warn:'Jaune',bad:'Rouge'})[standing(s)[0]];
 const dot = k => `<i class="fdot fd-${k}"></i>`;
 
 /* ---------------- roles ---------------- */
 Object.assign(ROLES,{
-  super:{label:'Super admin',shell:'app',name:'R. Agbodjan',sub:'Super administrateur',home:'groupe',id:'admin@nanya.tg',campus:'all',can:['adm','pay','fin']},
-  fadmin:{label:'Admin. finances',shell:'app',name:'Y. Kpodar',sub:'Administratrice · Finances, Supervision',home:'groupe',id:'admin.finances@nanya.tg',campus:'all',can:['pay','fin']},
+  super:{label:'Super admin',shell:'app',name:'R. Agbodjan',sub:'Super administrateur · tous les établissements',home:'groupe',id:'admin@nanya.tg',campus:'all',can:['adm','pay','fin']},
+  fadmin:{label:'Admin. finances',shell:'app',name:'Y. Kpodar',sub:'Administratrice · Finances, Supervision',home:'fin',id:'admin.finances@nanya.tg',campus:'tokoin',can:['pay','fin'],lock:true},
   gate:{label:'Accueil',shell:'app',name:'K. Mensah',sub:'Agent d’accueil · aussi parent',home:'controle',id:'accueil@nanya.tg',campus:'tokoin',can:[],lock:true},
 });
 Object.assign(IT,{groupe:['Vue du groupe','layers'],admins:['Administrateurs','shield'],rapport:['Rapport de fin d’année','chart'],
@@ -24,8 +26,8 @@ navAdd('super','Pilotage','groupe',0); navAdd('super','Pilotage','admins',2);
 navAdd('admin','Pédagogie','rapport',2); navAdd('super','Pédagogie','rapport',2);
 ['admin','super','accountant'].forEach(r=>navAdd(r,'Finances','couleurs',1));
 ['admin','super'].forEach(r=>NAV[r].splice(NAV[r].findIndex(g=>g[0]==='Finances'),0,['Entrées',[['controle',...IT.controle],['passages',...IT.passages]]]));
-NAV.fadmin = [g('Pilotage','dash','journal'),g('Finances','fin','slips','releves','frais','mensuel'),g('Supervision','eleves')];
-navAdd('fadmin','Pilotage','groupe',0); navAdd('fadmin','Finances','couleurs',1);
+NAV.fadmin = [g('Pilotage','dash','journal'),g('Finances','fin','frais','mensuel'),g('Supervision','eleves')];
+navAdd('fadmin','Finances','couleurs',1);
 NAV.gate = [['Entrées',[['controle',...IT.controle],['passages',...IT.passages]]]];
 RG[0][1].push('super','fadmin','gate');
 $('#demoRoles').innerHTML=RG.map(([,ks])=>ks.map(k=>`<button data-r="${k}">${ROLES[k].label}</button>`).join('')).join('<i></i>');
@@ -47,8 +49,8 @@ const _enter = enter; enter = function(r){ ui.via=null; _enter(r); };
 const campusFig = k => { const L=STU.filter(s=>campusOf(s)===k), col={ok:0,warn:0,bad:0}; L.forEach(s=>col[standing(s)[0]]++);
   return {L,col,cls:CLS.filter(c=>c.campus===k).length,got:L.reduce((t,s)=>t+paid(s),0),od:L.reduce((t,s)=>t+overdue(s),0),att:attRate(k)}; };
 A.groupe = () => { const R=Object.keys(CAMPUS).map(k=>[k,campusFig(k)]), n=R.reduce((t,[,f])=>t+f.L.length,0), red=R.reduce((t,[,f])=>t+f.col.bad,0), yel=R.reduce((t,[,f])=>t+f.col.warn,0);
-  return `${head(role==='fadmin'?'Administratrice · Finances, Supervision':'Super administrateur','Vue du groupe')}
-<p class="muted" style="max-width:760px;margin:-4px 0 16px">Les établissements ${role==='fadmin'?'que vous administrez':'du groupe'}, côte à côte. Les montants restent dans la monnaie de chaque établissement.</p>
+  return `${head('Super administrateur','Vue du groupe')}
+<p class="muted" style="max-width:760px;margin:-4px 0 16px">Tous les établissements du groupe, côte à côte : le super administrateur n’est rattaché à aucun et ouvre celui qu’il veut. Les montants restent dans la monnaie de chaque établissement.</p>
 <section class="panel strip rise">${fig('Établissements',R.length,0,'',`${Object.values(CAMPUS).filter(c=>c.pays==='Togo').length} au Togo, 1 au Burundi`)}${fig('Apprenants',n,0,'','tous campus')}${fig('En jaune',yel,0,'',`échéance dans les ${FS().warn} jours`)}${fig('En rouge',red,0,'','frais en retard')}</section>
 ${panel('Établissements','Cliquez pour ouvrir',table(['Établissement','>Apprenants','>Classes','>Présence','>Encaissé','>En retard','Couleurs'],R.map(([k,f])=>`<tr class="click" data-act="campus" data-k="${k}"><td>${person(CAMPUS[k].n,CAMPUS[k].v,k.length)}</td><td class="right num">${fmt(f.L.length)}</td><td class="right num">${f.cls}</td><td class="right num">${f.att==null?'—':dec(f.att,1)+' %'}</td><td class="right num">${cash(f.got,k)}</td><td class="right num">${cash(f.od,k)}</td><td><span class="cbar">${['ok','warn','bad'].map(c=>`<i class="fd-${c}" style="flex:${f.col[c]||.001}" title="${f.col[c]}"></i>`).join('')}</span><small class="muted">${f.col.ok} · ${f.col.warn} · ${f.col.bad}</small></td></tr>`)))}`; };
 
@@ -58,9 +60,9 @@ const DOMAINS = [['ADMINISTRATION','Administration','Établissement, classes, sa
   ['ACCESS','Badges et entrées','Badges, scanners, contrôle et journal des entrées'],['SUPERVISION','Supervision (lecture seule)','Tout consulter sans rien modifier, et le journal']];
 const domL = k => DOMAINS.find(d=>d[0]===k)[1];
 A.admins = () => `${head('Groupe','Administrateurs',btn('Nommer un administrateur','btn-ink',act('newAdmin'),'plus'))}
-<p class="muted" style="max-width:780px;margin:-4px 0 16px">Un <b>super administrateur</b> a tous les droits dans tous les établissements : il crée les établissements, active les modules et nomme les administrateurs. Un <b>administrateur</b> n’agit que dans ses <b>domaines</b> et ses <b>établissements</b>, sans rôle dans chaque école. Il ne peut ni se donner un rôle, ni donner un rôle plus large que ses droits, ni modifier un autre compte d’administration.</p>
+<p class="muted" style="max-width:780px;margin:-4px 0 16px">Un <b>super administrateur</b> n’est rattaché à aucun établissement : il les voit tous, avec tous les droits. Il crée les établissements, active les modules et nomme les administrateurs. Un <b>administrateur</b> est rattaché à un ou plusieurs <b>établissements</b> et n’agit que là, dans ses <b>domaines</b>. Il ne peut ni se donner un rôle, ni donner un rôle plus large que ses droits, ni modifier un autre compte d’administration.</p>
 ${panel('Super administrateurs','2',table(['Personne','Contact','Dernière connexion'],[['R. Agbodjan','admin@nanya.tg','vous'],['A. Dogbé','direction@nanya.tg','Directrice générale']].map(([n,m,x],i)=>`<tr><td>${person(n,x,i+3)}</td><td>${m}</td><td>${i?dm(S.now-864e5)+' 17:42':hm(S.now)}</td></tr>`)))}
-${panel('Administrateurs',String(S.admins.length),table(['Personne','Domaines','Établissements',''],S.admins.map(a=>`<tr><td>${person(a.n,a.note,a.id+5)}</td><td><div class="chips">${a.d.map(d=>`<span class="chip">${domL(d)}</span>`).join('')}</div></td><td>${a.all?'<b>Tous</b> <small class="muted">(y compris les futurs)</small>':a.c.map(k=>CAMPUS[k].s).join(', ')}</td><td class="right">${btn('Retirer','btn-text',act('rmAdmin',`data-id="${a.id}"`))}</td></tr>`),'Aucun administrateur.'))}
+${panel('Administrateurs',String(S.admins.length),table(['Personne','Domaines','Établissements',''],S.admins.map(a=>`<tr><td>${person(a.n,a.note,a.id+5)}</td><td><div class="chips">${a.d.map(d=>`<span class="chip">${domL(d)}</span>`).join('')}</div></td><td>${a.c.map(k=>CAMPUS[k].s).join(', ')}</td><td class="right">${btn('Retirer','btn-text',act('rmAdmin',`data-id="${a.id}"`))}</td></tr>`),'Aucun administrateur.'))}
 ${panel('Domaines d’un administrateur','',`<dl class="dl" style="grid-template-columns:repeat(3,1fr)">${DOMAINS.map(([,l,d])=>`<div><dt>${l}</dt><dd style="font-size:14px">${d}</dd></div>`).join('')}</dl>`)}`;
 
 /* ---------------- views: fee colours ---------------- */
@@ -138,7 +140,7 @@ Object.assign(ACT,{
   remindCol(){ const L=studs().filter(s=>standing(s)[0]!=='ok'); sms(`${L.length} familles en jaune ou en rouge`,'NANYA : une échéance de scolarité arrive ou est dépassée. Merci de régler pour rester au vert.'); log('Rappels envoyés',`${L.length} familles en jaune ou en rouge`,['admin','super','accountant'],'couleurs',ROLES[role].label); refresh(); toast(`${L.length} SMS de rappel envoyés`); },
   newAdmin(){ form('admin','Nommer un administrateur',fld('Nom complet','<input name="n" required>')+fld('E-mail','<input name="m" type="email" required placeholder="prenom.nom@nanya.tg">')
     +`<div class="field"><label>Domaines</label><div class="chk-grid">${DOMAINS.map(([k,l,d])=>`<label><input type="checkbox" name="d_${k}"> <span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div></div>`
-    +`<div class="field"><label>Établissements</label><div class="chk-grid"><label><input type="checkbox" name="all"> <span><b>Tous</b><small>y compris ceux créés plus tard</small></span></label>${Object.entries(CAMPUS).map(([k,c])=>`<label><input type="checkbox" name="c_${k}"> <span><b>${c.n}</b><small>${c.v}</small></span></label>`).join('')}</div></div>`
+    +`<div class="field"><label>Établissements de rattachement</label><div class="chk-grid">${Object.entries(CAMPUS).map(([k,c])=>`<label><input type="checkbox" name="c_${k}"> <span><b>${c.n}</b><small>${c.v}</small></span></label>`).join('')}</div></div>`
     +fld('Note (fonction)','<input name="note" placeholder="Ex. : scolarité du campus de Kara">'),'Nommer'); },
   rmAdmin(e){ const a=S.admins.find(x=>x.id===+e.id); if(!confirm(`Retirer ${a.n} des administrateurs ?`)) return; S.admins=S.admins.filter(x=>x!==a); log('Administrateur retiré',a.n,['super'],'admins','Super administrateur'); save(); refresh(); toast('Administrateur retiré'); },
   repXls(){ const k=ui.rk, rows=reportRows(k,LEVELS[ui.rcy]?ui.rcy:'Collège'); csv(`rapport-fin-annee-${k}.csv`,['Niveau','Inscrits G','F','T','Absents G','F','T','Abandons G','F','T','Composé G','F','T','Admis G','F','T'],rows.map(r=>[r.lv,...r.ins,...r.abs,...r.ab,...r.cp,...r.ad])); toast('Dans l’application, le fichier Excel reprend le modèle de l’inspection, formules comprises'); },
@@ -149,8 +151,8 @@ Object.assign(ACT,{
 Object.assign(FORM,{
   scan(d){ const c=String(d.code||'').trim().toUpperCase(); const s=STU.find(x=>badgeOf(x)===c||x.m===c); if(!s) return toast('Carte inconnue : vérifiez le code'); if(campusOf(s)!=='tokoin') return toast('Cette carte est d’un autre établissement'); scan(s.id); refresh(); },
   admin(d){ const dm_=DOMAINS.map(x=>x[0]).filter(k=>d['d_'+k]), cs=Object.keys(CAMPUS).filter(k=>d['c_'+k]);
-    if(!dm_.length) return err('Choisissez au moins un domaine.'); if(!d.all&&!cs.length) return err('Choisissez au moins un établissement, ou tous.');
-    S.admins.push({id:uid(),n:d.n.trim(),d:dm_,all:!!d.all,c:cs,note:d.note||''}); log('Administrateur nommé',`${d.n} · ${dm_.map(domL).join(', ')}`,['super'],'admins','Super administrateur'); save(); closeAll(); refresh(); toast('Administrateur nommé : mot de passe provisoire envoyé'); },
+    if(!dm_.length) return err('Choisissez au moins un domaine.'); if(!cs.length) return err('Choisissez au moins un établissement.');
+    S.admins.push({id:uid(),n:d.n.trim(),d:dm_,c:cs,note:d.note||''}); log('Administrateur nommé',`${d.n} · ${dm_.map(domL).join(', ')}`,['super'],'admins','Super administrateur'); save(); closeAll(); refresh(); toast('Administrateur nommé : mot de passe provisoire envoyé'); },
 });
 
 /* ---------------- screens per role ---------------- */
@@ -168,9 +170,10 @@ TOURS.splice(TOURS.length-1,0,
   {r:'gate',go:'controle',at:'.scan',t:'À l’entrée, on scanne la carte',d:'Yao Kpodar présente sa carte d’élève.',b:'Scanner sa carte',do:()=>{ scan(YAO.id); refresh(); }},
   {r:'gate',go:'controle',at:'.verdict',t:'Accès refusé',d:'Ses frais sont en retard : l’agent l’oriente vers la comptabilité. Le passage est inscrit au journal.'},
   {r:'parent',go:'accueil',pre:()=>{ kidI=0; ui.via='gate'; },at:'.fee-b',t:'Une personne, deux rôles',d:'L’agent d’accueil est aussi parent : il passe de son espace Accueil à son espace Parent, où il voit la couleur des frais de ses enfants.'}]},
- {t:'Administrateurs et vue du groupe',d:'Des droits limités à un domaine, sur plusieurs établissements.',s:[
-  {r:'super',go:'admins',at:'.panel table',t:'Le super administrateur nomme',d:'Yawa Kpodar gère les finances de tout le groupe ; Edem Lawson, la scolarité des deux campus de Lomé.'},
-  {r:'fadmin',go:'groupe',at:'.panel table',t:'L’administratrice voit son périmètre',d:'Tous les établissements côte à côte, chacun dans sa monnaie, sans avoir un rôle dans chaque école.'},
+ {t:'Administrateurs et vue du groupe',d:'Le super administrateur voit tout le groupe ; un administrateur, son établissement.',s:[
+  {r:'super',go:'groupe',at:'.panel table',t:'Le super administrateur voit tout',d:'Il n’est rattaché à aucun établissement : il les a tous côte à côte, chacun dans sa monnaie, et ouvre celui qu’il veut.'},
+  {r:'super',go:'admins',at:'.panel table',t:'Il nomme les administrateurs',d:'Yawa Kpodar gère les finances de Tokoin ; Edem Lawson, la scolarité des deux campus de Lomé.'},
+  {r:'fadmin',go:'fin',at:'.panel table',t:'L’administratrice reste dans son établissement',d:'Rattachée à Tokoin, elle n’a ni la vue du groupe, ni le choix d’un autre établissement.'},
   {r:'fadmin',go:'couleurs',at:'.strip',t:'Ses domaines, rien de plus',d:'Finances et consultation : elle ne peut ni inscrire un élève, ni se donner un autre rôle.'},
   {r:'admin',go:'rapport',at:'.rep',t:'Le rapport de fin d’année',d:'Pour l’inspection : effectifs, absents, abandons, admis et pourcentages, garçons et filles, puis la fourchette des notes. Il se télécharge en Excel.'}]},
  {t:'Payer en ligne au Burundi',d:'Un étudiant paie par iHela ou Lumicash, sans bordereau.',s:[

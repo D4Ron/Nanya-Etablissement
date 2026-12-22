@@ -102,14 +102,16 @@ permissions.
 Above the establishment roles there are two administration levels (`core/admin`):
 
 - **Super administrator** (`superAdmin` on the account): every permission in every
-  establishment; the only one who creates establishments, switches modules and names or
+  establishment, present and future, attached to none (no membership). In the web app they
+  sign in at group level (`App.atGroup`, no `X-Establishment`: group view, establishments,
+  administrators) and open an establishment when they need one; the only one who creates establishments, switches modules and names or
   removes administrators and other super administrators. There is always at least one, and
   nobody removes their own rights. The first one is created at start-up from
   `NANYA_ADMIN_EMAIL` and `NANYA_ADMIN_PASSWORD` (`AdminBootstrap`).
-- **Administrator** (`AdminGrant`): a scope (chosen establishments, or all of them including
-  future ones) and areas (`AdminDomain`: administration, enrolment, academics, finance,
+- **Administrator** (`AdminGrant`): attached to one or more named establishments (never
+  "all": V11 turned that into the list of existing ones), with areas (`AdminDomain`: administration, enrolment, academics, finance,
   access, read-only supervision), each a set of permissions. `TenantFilter` adds those
-  permissions in the establishments of the scope, without any membership. An administrator
+  permissions in those establishments, without any membership. An administrator
   cannot give themselves a role, cannot give a role whose permissions they do not hold, and
   nobody but a super administrator changes the roles or password of an administration
   account. Changes go to the audit log.

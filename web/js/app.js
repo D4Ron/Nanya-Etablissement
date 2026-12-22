@@ -23,42 +23,48 @@ const App = {
       const all=await API.get('/api/establishments',{noEst:true});
       this.list=all.map(e=>this.list.find(x=>x.id===e.id)||{id:e.id,slug:e.slug,name:e.name,kind:e.kind,countryCode:e.countryCode,currencyCode:e.currencyCode,modules:e.modules,roles:[],permissions:[]});
     }
-    if(!this.list.length){ return this.showLogin("Ce compte n'est rattaché à aucun établissement. Contactez le secrétariat."); }
-    this.E=this.list.find(e=>e.slug===API.est)||this.list[0]; API.est=this.E.slug;
+    if(!this.list.length&&!this.me.superAdmin){ return this.showLogin("Ce compte n'est rattaché à aucun établissement. Contactez le secrétariat."); }
+    // A super administrator is attached to no establishment: without a choice, they stay at group level (E is null).
+    this.E=this.list.find(e=>e.slug===API.est)||(this.me.superAdmin?null:this.list[0]); API.est=this.E?.slug||null;
     // A person with several roles may have several spaces (a teacher who is also a parent...): the last one used is kept.
     const sp=this.spaces(), saved=localStorage.getItem('nanya.space');
     this.space=sp.includes(saved)?saved:sp[0];
     $('#login').classList.add('hide'); $('#public').hidden=true; $('#home').hidden=true;
     $('#app').hidden=this.space==='family'; $('#family').hidden=this.space!=='family';
-    document.body.className=this.space==='office'?'r-admin':this.space==='teacher'?'r-teacher':(this.E.roles.includes('PARENT')?'r-parent':this.uni?'r-univ':'r-lycee');
+    document.body.className=this.space==='office'?'r-admin':this.space==='teacher'?'r-teacher':(this.role('PARENT')?'r-parent':this.uni?'r-univ':'r-lycee');
     const who=`${av(this.me.name)}<div><b>${esc(this.me.name)}</b><small>${esc(this.who())}</small></div>`;
     $('#meA').innerHTML=who; $('#meF').innerHTML=who;
-    $('#gSearch').parentElement.style.visibility=this.can('students.view')?'':'hidden';
-    $('#sbCtx').innerHTML=(this.list.length>1?`<label>Établissement</label>${sel('est',this.list.map(e=>[e.slug,e.name]),this.E.slug)}`:`<b>${esc(this.E.name)}</b>${esc(L.kind[this.E.kind]||'')}`)+this.switcher();
-    $('#sbFoot').innerHTML=`Nanya Établissement<br>${esc(this.E.name)}`;
+    $('#gSearch').parentElement.style.visibility=this.E&&this.can('students.view')?'':'hidden';
+    $('#sbCtx').innerHTML=(this.me.superAdmin?`<label>Établissement affiché</label>${sel('est',[['','Tous les établissements'],...this.list.map(e=>[e.slug,e.name])],this.E?.slug||'')}`:this.list.length>1?`<label>Établissement</label>${sel('est',this.list.map(e=>[e.slug,e.name]),this.E.slug)}`:`<b>${esc(this.E.name)}</b>${esc(L.kind[this.E.kind]||'')}`)+this.switcher();
+    $('#sbFoot').innerHTML=`Nanya Établissement<br>${esc(this.E?.name||'Tous les établissements')}`;
     if(!location.hash||location.hash==='#'||location.hash==='#/'||location.hash==='#/connexion') location.hash='#/'+this.home();
     else this.route();
     this.bell();
   },
   /** What the person is here: super administrator, administrator of some areas, and/or their roles. */
-  who(){ const r=this.E.roles.map(x=>L.role[x]);
+  who(){ const r=(this.E?.roles||[]).map(x=>L.role[x]);
     if(this.me.superAdmin) r.unshift('Super administrateur');
     else if(this.me.admin&&this.E.administered) r.unshift('Administrateur · '+this.me.admin.domainLabels.join(', '));
     return r.join(', '); },
+  /** Group level: a super administrator who has not opened an establishment. */
+  get atGroup(){ return !!this.me?.superAdmin&&!this.E; },
+  /** Opens an establishment ('' = back to all of them, super administrators only). */
+  open(slug){ API.est=slug||null; this.E=this.list.find(e=>e.slug===slug)||null; closeAll(); history.replaceState(null,'',location.pathname); return this.enter(); },
   get groupAdmin(){ return !!this.me?.superAdmin||!!this.me?.admin; },
-  home(){ return this.space==='office'?(this.can('dashboard.view')?'accueil':this.can('students.view')?'eleves':this.can('billing.view')?'caisse':this.has('ACCESS')&&this.can('access.scan')?'controle':'compte'):this.space==='teacher'?'jour':'f-accueil'; },
-  spaces(){ const r=this.E.roles, s=[];
+  home(){ return this.atGroup?'groupe':this.space==='office'?(this.can('dashboard.view')?'accueil':this.can('students.view')?'eleves':this.can('billing.view')?'caisse':this.has('ACCESS')&&this.can('access.scan')?'controle':'compte'):this.space==='teacher'?'jour':'f-accueil'; },
+  spaces(){ const r=this.E?.roles||[], s=[];
     if(this.me.superAdmin||this.E.administered||r.some(x=>OFFICE.includes(x))) s.push('office');
     if(r.includes('TEACHER')) s.push('teacher');
     if(r.includes('PARENT')||r.includes('STUDENT')) s.push('family');
     return s.length?s:['family']; },
-  spaceName(s){ return {office:'Bureau',teacher:'Espace enseignant',family:this.E.roles.includes('PARENT')?'Espace parent':'Espace élève'}[s]; },
+  spaceName(s){ return {office:'Bureau',teacher:'Espace enseignant',family:this.role('PARENT')?'Espace parent':'Espace élève'}[s]; },
   switcher(){ const sp=this.spaces(); if(sp.length<2) return '';
     return `<div class="spaces"><label>Mon espace</label>${sp.map(x=>`<button class="${x===this.space?'on':''}" data-act="space" data-s="${x}">${esc(this.spaceName(x))}</button>`).join('')}</div>`; },
 
   nav(){
     const c=p=>this.can(p), m=k=>this.has(k);
     if(this.space==='teacher') return [['Mon travail',[['jour','Ma journée','home'],['classes','Mes classes','users'],['edt','Emploi du temps','cal'],['annonces','Annonces','msg']]],['Compte',[['compte','Mon compte','shield']]]];
+    if(this.atGroup) return [['Groupe',[['groupe','Vue du groupe','layers'],['etablissements','Établissements et modules','build'],['administrateurs','Administrateurs','shield']]],['Compte',[['compte','Mon compte','shield']]]];
     return [
       ['Pilotage',[c('dashboard.view')&&['accueil','Vue d’ensemble','home'],this.groupAdmin&&['groupe','Vue du groupe','layers'],this.me.superAdmin&&['etablissements','Établissements et modules','build'],this.me.superAdmin&&['administrateurs','Administrateurs','shield']]],
       ['Scolarité',[c('students.view')&&['eleves','Élèves','users'],c('admissions.manage')&&['admissions','Admissions','inbox'],c('students.manage')&&['import','Importer des élèves','up']]],
@@ -80,7 +86,9 @@ const App = {
     if(!this.me) return this.start();
     closeAll();
     const [name,...args]=location.hash.slice(2).split('/').map(decodeURIComponent);
-    const k=V[name]?name:this.home();
+    let k=V[name]?name:this.home();
+    // At group level only the group's screens exist: the others need an open establishment.
+    if(this.atGroup&&!this.nav().some(([,items])=>items.some(i=>i[0]===k))) k=this.home();
     if(this.space==='family'){
       const tabs=this.ftabs(), cur=tabs.some(t=>t[0]===k)?k:'f-accueil';
       $('#fTabs').innerHTML=tabs.map(([x,t])=>`<button class="f-tab ${x===cur?'on':''}" data-go="${x}">${t}</button>`).join('');
@@ -118,7 +126,7 @@ const App = {
     </form>`;
     $('#lgForm').addEventListener('submit',async e=>{ e.preventDefault(); const b=$('#lgBtn'); b.disabled=true; b.textContent='Connexion…';
       try{ const r=await API.post('/api/auth/login',{identifier:$('#lgId').value.trim(),password:$('#lgPw').value},{noEst:true});
-        API.token=r.token; this.me=r.account; if(this.me.mustChangePassword) return this.showPasswordChange(true); history.replaceState(null,'',location.pathname); await this.enter(); }
+        API.token=r.token; this.me=r.account; if(this.me.superAdmin) API.est=null; if(this.me.mustChangePassword) return this.showPasswordChange(true); history.replaceState(null,'',location.pathname); await this.enter(); }
       catch(x){ $('#lgMsg').textContent=x.status===401||x.status===400?'Identifiant ou mot de passe incorrect.':x.message; }
       finally{ b.disabled=false; b.textContent='Se connecter'; } });
     $('#lgId').focus();
@@ -145,7 +153,7 @@ ACT.readAll=async()=>{ await API.post('/api/notifications/read-all'); App.bell()
 
 /* ---------- My account ---------- */
 V.compte=async el=>{ const m=App.me;
-  el.innerHTML=`${head('Compte','Mon compte')}<div class="cols c-11">${panel('Mes informations','',`<dl class="kv"><dt>Nom</dt><dd>${esc(m.name)}</dd><dt>E-mail</dt><dd>${esc(m.email||'—')}</dd><dt>Téléphone</dt><dd>${esc(m.phone||'—')}</dd><dt>Établissement</dt><dd>${esc(App.E.name)}</dd><dt>Rôles</dt><dd>${esc(App.who()||'—')}</dd></dl>`)}
+  el.innerHTML=`${head('Compte','Mon compte')}<div class="cols c-11">${panel('Mes informations','',`<dl class="kv"><dt>Nom</dt><dd>${esc(m.name)}</dd><dt>E-mail</dt><dd>${esc(m.email||'—')}</dd><dt>Téléphone</dt><dd>${esc(m.phone||'—')}</dd><dt>Établissement</dt><dd>${m.superAdmin?'Tous, sans rattachement':esc(App.E.name)}</dd><dt>Rôles</dt><dd>${esc(App.who()||'—')}</dd></dl>`)}
   ${Install.installed?'':panel('Application','Téléphone, tablette, ordinateur',`<p style="margin-top:0">Installez Nanya pour l’ouvrir depuis l’écran d’accueil ou le bureau, comme une application, sans taper l’adresse.</p>${Install.button('btn-ink')}`)}
   ${panel('Mot de passe','8 caractères au moins',`<form class="paysheet" data-form="pw" style="padding:0">${fld('Mot de passe actuel','<input name="currentPassword" type="password" required>')}${fld('Nouveau mot de passe','<input name="newPassword" type="password" minlength="8" required>')}<p class="err" id="fErr"></p>${btn('Changer le mot de passe','btn-ink','type="submit"')}</form>`)}</div>`; };
 FORMS.pw=async v=>{ await API.post('/api/me/password',v,{noEst:true}); toast('Mot de passe changé'); App.reload(); };
@@ -164,7 +172,7 @@ document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-fo
   const b=f.querySelector('[type=submit]'); if(b) b.disabled=true; err('');
   try{ await FORMS[f.dataset.form](values(f),f); }catch(x){ err(x.message); } finally{ if(b) b.disabled=false; } });
 document.addEventListener('change',e=>{ const u=e.target.dataset.ui; if(!u) return;
-  if(u==='est'){ API.est=e.target.value; location.hash='#/'; App.enter(); return; }
+  if(u==='est'){ App.open(e.target.value); return; }
   UI[u]=e.target.value; App.reload(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeAll(); });
 $('#gSearch').addEventListener('keydown',e=>{ if(e.key==='Enter'&&App.can('students.view')){ UI.q=e.target.value.trim(); e.target.blur(); App.go('eleves'); } });

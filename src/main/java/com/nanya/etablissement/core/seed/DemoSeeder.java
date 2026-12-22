@@ -65,9 +65,9 @@ public class DemoSeeder implements ApplicationRunner {
         member(account("Jean-Paul Bizimana", "direction.bujumbura@nanya.test", null), bujumbura, Role.DIRECTOR);
         member(account("Service académique", "academique.bujumbura@nanya.test", null), bujumbura, Role.ACADEMIC_OFFICER);
 
-        // An administrator in charge of finance in every establishment, with read access to the rest.
+        // An administrator in charge of finance, attached to both establishments, with read access to the rest.
         var financeAdmin = new com.nanya.etablissement.core.admin.AdminGrant(account("Yawa Kpodar", "admin.finances@nanya.test", null));
-        financeAdmin.setAllEstablishments(true);
+        financeAdmin.getEstablishments().addAll(Set.of(tokoin, bujumbura));
         financeAdmin.setDomains(java.util.EnumSet.of(com.nanya.etablissement.core.admin.AdminDomain.FINANCE,
                 com.nanya.etablissement.core.admin.AdminDomain.SUPERVISION));
         financeAdmin.setNote("Direction financière du groupe");

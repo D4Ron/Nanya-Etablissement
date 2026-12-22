@@ -87,7 +87,7 @@ story.append(P("Qui voit quoi", "h3"))
 story.append(table([
     ["Rôle", "Espace et menus principaux", "Chapitres"],
     ["Super administrateur", "Tous les établissements, leurs modules, les administrateurs, tous les menus", "2, puis tous"],
-    ["Administrateur", "Ses domaines (finances, scolarité...) dans ses établissements, et la vue du groupe", "2.3, 2.4, puis ses domaines"],
+    ["Administrateur", "Ses domaines (finances, scolarité...) dans les établissements où il est rattaché, et leur vue côte à côte", "2.3, 2.4, puis ses domaines"],
     ["Direction", "Tout l'établissement, dont réglages, comptes, frais, échéances, badges, journal", "3 à 8, 11"],
     ["Service académique, chef de département", "Pédagogie, structure, élèves, université (jurys)", "4, 5, 6"],
     ["Secrétariat, affaires estudiantines", "Élèves, admissions, import, présences, factures, badges", "4, 5, 11"],
@@ -103,8 +103,10 @@ story.append(table([
 # 2 -------------------------------------------------------------------------------------
 story += section("2. Super administrateur et administrateurs")
 story.append(P(
-    "Le compte créé à l'installation est celui du <b>super administrateur</b>. Il voit tous les établissements "
-    "et dispose de tous les droits dans chacun. Il a un menu de plus : <b>Pilotage, Établissements et modules</b>."))
+    "Le compte créé à l'installation est celui du <b>super administrateur</b>. Il n'est "
+    "<b>rattaché à aucun établissement</b> : il les voit tous, présents et futurs, avec tous les droits dans chacun. "
+    "À la connexion, il arrive sur la <b>Vue du groupe</b>. Pour travailler dans un établissement, il clique sur "
+    "<b>Ouvrir</b> ou le choisit en haut du menu ; <b>Tous les établissements</b> le ramène au groupe."))
 story.append(P("2.1 Créer un établissement", "h3"))
 story += steps([
     "Pilotage, Établissements et modules, bouton <b>Nouvel établissement</b>.",
@@ -135,12 +137,13 @@ story.append(P(
     "Pilotage, <b>Administrateurs</b> (super administrateurs seulement). Deux niveaux au-dessus des rôles de "
     "l'établissement :"))
 story += bullets([
-    "<b>Super administrateur</b> : tous les droits dans tous les établissements. Lui seul crée les établissements, "
+    "<b>Super administrateur</b> : tous les droits dans tous les établissements, sans rattachement. Lui seul crée les établissements, "
     "active les modules, nomme ou retire les administrateurs et les autres super administrateurs. À réserver à une "
     "ou deux personnes ; il en reste toujours au moins un, et personne ne peut se retirer ses propres droits.",
-    "<b>Administrateur</b> : une personne chargée de certains <b>domaines</b> dans certains <b>établissements</b> "
-    "(par exemple les finances de tout le groupe, ou la scolarité de deux écoles), sans rôle dans ces établissements. "
-    "Choisir « Tous » couvre aussi les établissements créés plus tard.",
+    "<b>Administrateur</b> : une personne <b>rattachée à un ou plusieurs établissements</b>, choisis un par un, et "
+    "chargée de certains <b>domaines</b> (par exemple les finances d'une école, ou la scolarité de deux écoles), sans "
+    "rôle dans ces établissements. Il ne voit pas les autres. Pour un nouvel établissement, ajoutez-le à son "
+    "périmètre (bouton Modifier).",
 ])
 story.append(table([
     ["Domaine", "Ce que l'administrateur peut faire"],
@@ -159,7 +162,8 @@ story.append(callout(
     "Chaque nomination, modification ou retrait est inscrit au journal."))
 story.append(P("2.4 Vue du groupe", "h3"))
 story.append(P(
-    "Pilotage, <b>Vue du groupe</b> (super administrateurs et administrateurs) : les établissements côte à côte, "
+    "<b>Vue du groupe</b> : tous les établissements côte à côte pour un super administrateur, seulement les siens "
+    "pour un administrateur (menu Pilotage) : "
     "élèves actifs, classes, personnel, absents du jour, admissions à traiter, encaissé du jour, reste à encaisser "
     "et élèves en retard de paiement (si l'on voit les finances). <b>Ouvrir</b> passe dans l'établissement."))
 

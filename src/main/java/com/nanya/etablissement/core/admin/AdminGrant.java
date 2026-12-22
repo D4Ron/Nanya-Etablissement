@@ -24,7 +24,10 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-/** An account made administrator: where (establishments) and of what (areas). Group-wide, not per establishment. */
+/**
+ * An account made administrator: attached to named establishments, for chosen areas. Never the whole
+ * group: that is the super administrator, who is attached to none.
+ */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -35,9 +38,6 @@ public class AdminGrant extends BaseEntity {
     @OneToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "account_id", nullable = false, unique = true)
     private Account account;
-
-    /** Every establishment of the group, including those created later. */
-    private boolean allEstablishments;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "admin_grant_domains", joinColumns = @JoinColumn(name = "grant_id"))
@@ -59,6 +59,6 @@ public class AdminGrant extends BaseEntity {
     }
 
     public boolean covers(UUID establishmentId) {
-        return allEstablishments || establishments.stream().anyMatch(e -> e.getId().equals(establishmentId));
+        return establishments.stream().anyMatch(e -> e.getId().equals(establishmentId));
     }
 }

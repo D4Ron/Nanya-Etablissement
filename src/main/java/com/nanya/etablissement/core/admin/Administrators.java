@@ -2,7 +2,6 @@ package com.nanya.etablissement.core.admin;
 
 import com.nanya.etablissement.core.identity.PermissionRegistry;
 import com.nanya.etablissement.core.org.Establishment;
-import com.nanya.etablissement.core.org.EstablishmentRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,12 +24,10 @@ public class Administrators {
     }
 
     private final Repo grants;
-    private final EstablishmentRepository establishments;
     private final PermissionRegistry registry;
 
-    public Administrators(Repo grants, EstablishmentRepository establishments, PermissionRegistry registry) {
+    public Administrators(Repo grants, PermissionRegistry registry) {
         this.grants = grants;
-        this.establishments = establishments;
         this.registry = registry;
     }
 
@@ -62,7 +59,6 @@ public class Administrators {
     /** Active establishments in the administrator's scope, by name. */
     @Transactional(readOnly = true)
     public List<Establishment> scope(AdminGrant grant) {
-        List<Establishment> list = grant.isAllEstablishments() ? establishments.findAll() : List.copyOf(grant.getEstablishments());
-        return list.stream().filter(Establishment::isActive).sorted(Comparator.comparing(Establishment::getName)).toList();
+        return grant.getEstablishments().stream().filter(Establishment::isActive).sorted(Comparator.comparing(Establishment::getName)).toList();
     }
 }

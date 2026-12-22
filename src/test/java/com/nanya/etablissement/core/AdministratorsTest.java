@@ -63,7 +63,7 @@ class AdministratorsTest extends ApiTest {
 
         var created = send(post("/api/admins"), """
                 {"name":"Sena Agbo","email":"s.agbo@nanya.test","domains":["ENROLMENT","ADMINISTRATION"],
-                 "allEstablishments":false,"establishmentIds":["%s"],"note":"Scolarité Tokoin"}""".formatted(tokoin), root, null)
+                 "establishmentIds":["%s"],"note":"Scolarité Tokoin"}""".formatted(tokoin), root, null)
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.accountCreated").value(true));
         String accountId = read(created, "$.accountId");
         String sena = firstSignIn("s.agbo@nanya.test", read(created, "$.temporaryPassword"));
@@ -82,9 +82,14 @@ class AdministratorsTest extends ApiTest {
         send(post("/api/members"), "{\"name\":\"Yawa Kpodar\",\"email\":\"admin.finances@nanya.test\",\"roles\":[\"SECRETARY\"]}", login("direction@nanya.test"), "tokoin")
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.message", containsString("administration")));
 
-        // Widening the scope takes effect at the next request.
+        // An administrator is always attached to named establishments: "all of them" is not a choice.
         send(put("/api/admins/" + accountId), "{\"domains\":[\"ENROLMENT\"],\"allEstablishments\":true}", root, null)
-                .andExpect(jsonPath("$.allEstablishments").value(true)).andExpect(jsonPath("$.domainLabels", contains("Scolarité")));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("rattaché")));
+
+        // Attaching them to another one takes effect at the next request.
+        String bujumbura = id(read(overview, "$.establishments[?(@.slug == 'bujumbura')].id"));
+        send(put("/api/admins/" + accountId), "{\"domains\":[\"ENROLMENT\"],\"establishmentIds\":[\"%s\",\"%s\"]}".formatted(tokoin, bujumbura), root, null)
+                .andExpect(jsonPath("$.establishments", hasSize(2))).andExpect(jsonPath("$.domainLabels", contains("Scolarité")));
         get("/api/school/students", sena, "bujumbura").andExpect(status().isOk());
         get("/api/members", sena, "tokoin").andExpect(status().isForbidden());
 
@@ -106,7 +111,10 @@ class AdministratorsTest extends ApiTest {
                 .andExpect(status().isCreated());
         String other = read(second, "$.accountId");
         String token = firstSignIn("super2@nanya.test", read(second, "$.temporaryPassword"));
-        // Full access everywhere, without any membership.
+        // Attached to no establishment, yet full access to every one of them.
+        get("/api/me", token, null).andExpect(jsonPath("$.superAdmin").value(true)).andExpect(jsonPath("$.establishments", hasSize(0)));
+        get("/api/establishments", token, null).andExpect(jsonPath("$[*].slug", hasItems("tokoin", "bujumbura")));
+        get("/api/notifications/unread-count", token, null).andExpect(status().isOk());
         get("/api/finance/standing", token, "tokoin").andExpect(status().isOk());
         get("/api/school/students", token, "bujumbura").andExpect(status().isOk());
         get("/api/group/overview", token, null).andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(2))));

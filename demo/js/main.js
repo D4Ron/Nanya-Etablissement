@@ -34,7 +34,7 @@ const curKey = () => { const k=location.hash.slice(1); return VIEWS[role][k]?k:R
 function setRole(r,go=true){ role=r; const R=ROLES[r]; document.body.className='r-'+(R.shell==='app'&&r!=='teacher'?'admin':r); if(R.campus) ui.campus=R.campus;
   $('#app').hidden=R.shell!=='app'; $('#family').hidden=R.shell!=='family';
   const me=`${av(R.name,2)}<div><b>${R.name}</b><small>${R.sub}</small></div>`; $('#meA').innerHTML=me; $('#meF').innerHTML=me;
-  $('#sbCtx').innerHTML=R.lock?`<b>${CAMPUS[R.campus]?.n||''}</b>${CAMPUS[R.campus]?.v||''} · 2026 – 2027`:`<label>Établissement affiché</label>${sel('campus',[['all','Tout le groupe'],...Object.entries(CAMPUS).map(([k,c])=>[k,`${c.n} — ${c.s}`])],ui.campus)}`;
+  $('#sbCtx').innerHTML=R.lock?`<b>${CAMPUS[R.campus]?.n||''}</b>${CAMPUS[R.campus]?.v||''} · 2026 – 2027`:`<label>Établissement affiché</label>${sel('campus',[['all','Tous les établissements'],...Object.entries(CAMPUS).map(([k,c])=>[k,`${c.n} — ${c.s}`])],ui.campus)}`;
   $('#fSpace').textContent=R.space||''; $$('#demoRoles button').forEach(b=>b.classList.toggle('on',b.dataset.r===r)); $('#demoSel').value=r;
   if(go){ if(location.hash.slice(1)===R.home) route(); else location.hash=R.home; } bell(); }
 function paint(){ const R=ROLES[role], k=curKey(), V=VIEWS[role];

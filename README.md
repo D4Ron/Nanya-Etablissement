@@ -36,7 +36,7 @@ after an edit), Swagger on `/swagger-ui.html`. It also clears a machine-wide
 `SPRING_DATASOURCE_URL`, which would otherwise override the database settings.
 
 Demo establishments: `tokoin` (school, Togo, XOF) and `bujumbura` (university, Burundi,
-BIF). Accounts `*@nanya.test`, password `password`: `admin@` (super administrator), `admin.finances@` (administrator: finance and supervision in every establishment),
+BIF). Accounts `*@nanya.test`, password `password`: `admin@` (super administrator, attached to no establishment), `admin.finances@` (administrator attached to both establishments: finance and supervision),
 `direction@`, `secretariat@`, `comptabilite@`, `k.amouzou@` (teacher), `parent@`,
 `accueil@` (gate desk and parent: two roles, two spaces), `direction.bujumbura@`,
 `academique.bujumbura@`. In `tokoin` every pupil has a badge, and the demo payments give

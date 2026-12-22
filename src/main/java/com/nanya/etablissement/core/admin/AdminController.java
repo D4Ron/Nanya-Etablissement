@@ -45,7 +45,8 @@ import java.util.UUID;
 
 /**
  * The super administrators' screen: who administers the group. A super administrator has every
- * establishment and every permission; an administrator has the areas and establishments chosen here.
+ * establishment and every permission without being attached to any; an administrator is attached to the
+ * establishments named here, for the areas chosen here.
  * Only a super administrator reaches these endpoints.
  */
 @Tag(name = "Administrateurs")
@@ -75,17 +76,17 @@ public class AdminController {
     }
 
     public record AdminDto(UUID accountId, String name, String email, String phone, Instant lastLoginAt,
-                           Set<AdminDomain> domains, List<String> domainLabels, boolean allEstablishments, List<Place> establishments, String note) {
+                           Set<AdminDomain> domains, List<String> domainLabels, List<Place> establishments, String note) {
     }
 
     public record Overview(List<DomainDto> domains, List<Place> establishments, List<SuperAdminDto> superAdmins, List<AdminDto> admins) {
     }
 
-    public record Scope(Set<AdminDomain> domains, boolean allEstablishments, Set<UUID> establishmentIds, String note) {
+    public record Scope(Set<AdminDomain> domains, Set<UUID> establishmentIds, String note) {
     }
 
     public record CreateAdmin(@NotBlank String name, @Email String email, String phone, Set<AdminDomain> domains,
-                              boolean allEstablishments, Set<UUID> establishmentIds, String note) {
+                              Set<UUID> establishmentIds, String note) {
     }
 
     public record CreateSuperAdmin(@NotBlank String name, @Email String email, String phone) {
@@ -119,7 +120,7 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Created create(@Valid @RequestBody CreateAdmin request) {
-        Scope scope = new Scope(request.domains(), request.allEstablishments(), request.establishmentIds(), request.note());
+        Scope scope = new Scope(request.domains(), request.establishmentIds(), request.note());
         Set<Establishment> places = check(scope);
         Found found = findOrCreate(request.name(), request.email(), request.phone(), places);
         Account account = found.account();
@@ -217,20 +218,17 @@ public class AdminController {
             throw new BadRequestException("Choisissez au moins un domaine.");
         }
         Set<Establishment> places = new HashSet<>();
-        if (!scope.allEstablishments()) {
-            if (scope.establishmentIds() == null || scope.establishmentIds().isEmpty()) {
-                throw new BadRequestException("Choisissez au moins un établissement, ou tous.");
-            }
-            for (UUID id : scope.establishmentIds()) {
-                places.add(establishments.findById(id).orElseThrow(() -> new BadRequestException("Établissement inconnu.")));
-            }
+        if (scope.establishmentIds() == null || scope.establishmentIds().isEmpty()) {
+            throw new BadRequestException("Un administrateur est rattaché à au moins un établissement : choisissez-le.");
+        }
+        for (UUID id : scope.establishmentIds()) {
+            places.add(establishments.findById(id).orElseThrow(() -> new BadRequestException("Établissement inconnu.")));
         }
         return places;
     }
 
     private void apply(AdminGrant grant, Scope scope, Set<Establishment> places) {
         grant.setDomains(EnumSet.copyOf(scope.domains()));
-        grant.setAllEstablishments(scope.allEstablishments());
         grant.getEstablishments().clear();
         grant.getEstablishments().addAll(places);
         grant.setNote(scope.note() == null || scope.note().isBlank() ? null : scope.note().trim());
@@ -265,17 +263,16 @@ public class AdminController {
 
     private AdminDto dto(AdminGrant g) {
         Account a = g.getAccount();
-        List<Place> places = g.isAllEstablishments() ? List.of()
-                : g.getEstablishments().stream().sorted(Comparator.comparing(Establishment::getName)).map(Place::of).toList();
+        List<Place> places = g.getEstablishments().stream().sorted(Comparator.comparing(Establishment::getName)).map(Place::of).toList();
         return new AdminDto(a.getId(), a.getName(), a.getEmail(), a.getPhone(), a.getLastLoginAt(), new TreeSet<>(g.getDomains()),
-                g.getDomains().stream().sorted().map(AdminDomain::label).toList(), g.isAllEstablishments(), places, g.getNote());
+                g.getDomains().stream().sorted().map(AdminDomain::label).toList(), places, g.getNote());
     }
 
     private static Map<String, Object> describe(AdminGrant g) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("account", g.getAccount().getName());
         m.put("domains", new TreeSet<>(g.getDomains()));
-        m.put("establishments", g.isAllEstablishments() ? "tous" : new TreeSet<>(g.getEstablishments().stream().map(Establishment::getSlug).toList()));
+        m.put("establishments", new TreeSet<>(g.getEstablishments().stream().map(Establishment::getSlug).toList()));
         return m;
     }
 }

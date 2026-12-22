@@ -42,8 +42,8 @@ public class AuthController {
                                       boolean administered) {
     }
 
-    /** Set when the account is an administrator: their areas and whether they cover every establishment. */
-    public record AdminScope(Set<com.nanya.etablissement.core.admin.AdminDomain> domains, List<String> domainLabels, boolean allEstablishments) {
+    /** Set when the account is an administrator: their areas (the places they are attached to are in "establishments"). */
+    public record AdminScope(Set<com.nanya.etablissement.core.admin.AdminDomain> domains, List<String> domainLabels) {
     }
 
     public record Me(UUID id, String name, String email, String phone, boolean superAdmin, boolean mustChangePassword,
@@ -96,7 +96,7 @@ public class AuthController {
         var grant = account.isSuperAdmin() ? java.util.Optional.<com.nanya.etablissement.core.admin.AdminGrant>empty() : administrators.of(account.getId());
         if (grant.isPresent()) {
             var g = grant.get();
-            admin = new AdminScope(new TreeSet<>(g.getDomains()), g.getDomains().stream().sorted().map(d -> d.label()).toList(), g.isAllEstablishments());
+            admin = new AdminScope(new TreeSet<>(g.getDomains()), g.getDomains().stream().sorted().map(d -> d.label()).toList());
             for (Establishment e : administrators.scope(g)) {
                 Set<String> extra = administrators.permissions(g, e.getId());
                 int i = indexOf(access, e.getId());
