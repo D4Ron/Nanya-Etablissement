@@ -55,9 +55,15 @@ public class FeeStanding {
                            boolean accessAllowed, String message) {
     }
 
-    @Transactional
+    /** The defaults until someone changes them: reading never writes, so it also works on the standby database. */
+    @Transactional(readOnly = true)
     public FinanceSettings settings() {
-        return settingsRepo.findFirstBy().orElseGet(() -> settingsRepo.save(new FinanceSettings()));
+        return settingsRepo.findFirstBy().orElseGet(FinanceSettings::new);
+    }
+
+    @Transactional
+    public FinanceSettings save(FinanceSettings settings) {
+        return settingsRepo.save(settings);
     }
 
     /** Every pupil invoiced this year. */

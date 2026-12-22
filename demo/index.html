@@ -16,7 +16,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=14">
-<link rel="stylesheet" href="demo.css?v=18">
+<link rel="stylesheet" href="demo.css?v=21">
+<link rel="stylesheet" href="home.css?v=1">
 <meta name="color-scheme" content="light">
 </head>
 <body class="r-admin">
@@ -47,37 +48,23 @@
   </div>
 </div>
 
+<!-- Landing page, before sign-in -->
+<div id="home" hidden></div>
+
 <!-- Login -->
 <section id="login" class="hide">
-  <div class="lg-left">
-    <div class="lg-mosaic">
-      <div class="ph ph-a" role="img" aria-label="Élève en classe"></div>
-      <div class="ph ph-b" role="img" aria-label="Enfants du préscolaire"></div>
-      <div class="ph ph-c" role="img" aria-label="Amphithéâtre universitaire"></div>
-      <div class="ph ph-d" role="img" aria-label="Campus"></div>
-      <svg class="lg-draw" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path class="ln chalk" pathLength="1" d="M83 3.6C93.5 3.8 97.8 9.6 97.2 16.8C96.6 24.6 90 30 81.6 29.8C72.6 29.6 66.4 24.2 66.8 16.6C67.2 9.4 73.8 3.2 84.8 3.4C88.6 3.5 91.6 4.8 93.6 6.6" style="--d:1.6s;--dur:1.5s"/>
-        <path class="ln acc" pathLength="1" d="M54 6l1.1 2.4l2.6.3l-1.9 1.8l.5 2.6l-2.3-1.3l-2.3 1.3l.5-2.6l-1.9-1.8l2.6-.3z" style="--d:3.6s;--dur:.8s"/>
-      </svg>
-    </div>
-    <div class="lg-mast"><img src="img/brand/nece-on-light.png" alt="NECE" width="38" height="36"><span>NANYA ÉTABLISSEMENT</span></div>
-    <div class="lg-card">
-      <h2>Toute la vie de l'école, <em>du premier jour de maternelle</em> jusqu'au jury de licence.</h2>
-      <p class="lg-cap"><span>Lomé · Kara · Bujumbura</span> Admissions, pédagogie, notes et bulletins, finances, espaces parents et élèves.</p>
-      <ol class="cycles">
-        <li><b>01</b>Préscolaire</li><li><b>02</b>Primaire</li><li><b>03</b>Collège</li><li><b>04</b>Lycée</li><li><b>05</b>Université</li>
-      </ol>
-      <ul class="lg-perks">
-        <li><b>Accessible hors connexion</b> L’appel et les notes saisis sans réseau sont envoyés, et les données actualisées, dès le retour de la connexion.</li>
-        <li><b>Base de données de secours</b> Une copie suit la base en permanence et prend le relais en cas de panne.</li>
-      </ul>
-    </div>
+  <div class="lg-left lg-one">
+    <div class="lg-photo" role="img" aria-label="Élève en classe"></div>
+    <a class="lg-mast" href="#" data-act="landing"><img src="img/brand/nece-on-light.png" alt="NECE" width="38" height="36"><span>NANYA ÉTABLISSEMENT</span></a>
+    <p class="lg-quote">Toute la vie de l’école, du préscolaire à l’université.</p>
   </div>
   <form class="lg-right" id="lgForm" autocomplete="off">
+    <a class="lg-back" href="#" data-act="landing">← Retour à l’accueil</a>
     <div><h3>Connexion</h3><p class="sub">Choisissez votre espace.</p></div>
     <div class="rolepick" id="rolePick"></div>
         <div class="field"><label for="lgId">Identifiant</label><input id="lgId" value="direction@nanya.tg"></div>
     <div class="field"><label for="lgPw">Mot de passe</label><input id="lgPw" type="password" value="demonstration"></div>
+    <label class="lg-keep"><input type="checkbox" id="lgKeep" checked><span><b>Rester connecté sur cet appareil</b><small>L’application s’ouvre ensuite sans mot de passe, même sans internet.</small></span></label>
     <button class="btn btn-ink btn-lg" type="submit" id="lgBtn">Se connecter</button>
     <button class="btn btn-line btn-lg" type="button" data-act="tours">Suivre une visite guidée</button>
     <button class="btn btn-text js-install" type="button" data-act="install" hidden>Installer l’application</button>
@@ -143,7 +130,9 @@
 <script src="js/main.js?v=17"></script>
 <script src="js/modules.js?v=15"></script>
 <script src="js/extras.js?v=18"></script>
-<script src="js/install.js?v=16"></script>
-<script src="js/offline.js?v=1"></script>
+<script src="js/install.js?v=17"></script>
+<script src="js/offline.js?v=2"></script>
+<script src="js/home.js?v=1"></script>
+<script src="js/landing.js?v=1"></script>
 </body>
 </html>

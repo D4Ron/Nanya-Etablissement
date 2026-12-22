@@ -40,17 +40,19 @@ ACT.newSlot=async()=>{ const [asg,rm]=await Promise.all([API.get(`/api/academics
 ACT.delSlot=async d=>{ if(!confirm('Retirer ce cours de l’emploi du temps ?')) return; await API.del('/api/academics/timetable/'+d.id); App.reload(); };
 
 /* ---------------- Attendance ---------------- */
-V.presences=async el=>{ const cl=await myClasses(); UI.day=UI.day||today();
+V.presences=async el=>{ const cl=await myClasses(); if(UI.dayOn!==today()){ UI.day=UI.dayOn=today(); }   // an application left open overnight starts on the new day
   if(!UI.cl){ el.innerHTML=`${head('Pédagogie','Présences')}${empty('Aucune classe.')}`; return; }
-  const [pupils,done]=await Promise.all([API.get(`/api/school/classes/${UI.cl}/students`),API.get(`/api/academics/classes/${UI.cl}/attendance`+q({date:UI.day}))]);
-  const by=new Map(done.map(r=>[r.studentId,r])), canRec=App.can('attendance.record'), canJust=App.can('attendance.view');
+  const [pupils,done0]=await Promise.all([API.get(`/api/school/classes/${UI.cl}/students`),API.get(`/api/academics/classes/${UI.cl}/attendance`+q({date:UI.day})).catch(e=>{ if(e.status===0) return null; throw e; })]);
+  // Offline: today can start from a blank sheet; another day not on this device may already have its roll call, so it is not offered.
+  const unknown=!done0&&UI.day!==today(), done=done0||[];
+  const by=new Map(done.map(r=>[r.studentId,r])), canRec=App.can('attendance.record')&&!unknown, canJust=App.can('attendance.view');
   el.innerHTML=`${head(App.space==='teacher'?'Mon travail':'Pédagogie','Présences')}
-  ${classBar(cl,`<input type="date" class="sel" data-ui="day" value="${UI.day}"><span class="sp muted">${done.length?`${done.filter(r=>r.status!=='PRESENT').length} absent(s) ou retard(s) enregistrés`:'Appel pas encore fait'}</span>`)}
+  ${classBar(cl,`<input type="date" class="sel" data-ui="day" value="${UI.day}"><span class="sp muted">${done.length?`${done.filter(r=>r.status!=='PRESENT').length} absent(s) ou retard(s) enregistrés`:unknown?'L’appel de ce jour n’est pas sur cet appareil : ouvrez-le avec internet':'Appel pas encore fait'}</span>`)}
   ${canRec?`<form data-form="roll">`:''}${panel('Appel',`${pupils.length} élèves`,table(['Élève','Statut','Retard (min)','Motif',''],pupils.map(p=>{ const r=by.get(p.id), s=r?.status||'PRESENT';
-    return row(`<td>${person(p.firstName+' '+p.lastName,p.matricule)}</td><td>${canRec?`<select class="cell" name="s_${p.id}">${opts(enumOpts(L.att),s)}</select>`:esc(L.att[s])}</td><td>${canRec?`<input class="cell" name="m_${p.id}" value="${r?.minutesLate??''}" inputmode="numeric">`:(r?.minutesLate??'')}</td><td>${canRec?`<input class="cell" style="width:180px;text-align:left" name="r_${p.id}" value="${esc(r?.reason||'')}">`:esc(r?.reason||'')}</td><td class="right">${r&&r.status!=='PRESENT'?(r.justified?st('ok','Justifiée'):canJust?btn('Justifier','btn-text',`data-act="justify" data-id="${r.id}"`):''):''}</td>`); }),'Aucun élève dans cette classe.')+(canRec?`<div style="padding:12px 16px;display:flex;gap:10px;align-items:center">${btn('Enregistrer l’appel','btn-ink','type="submit"','check')}<span class="muted">Les familles des absents sont prévenues par SMS.</span><p class="err" id="fErr"></p></div>`:''),'','pb flush')}${canRec?'</form>':''}`;
+    return row(`<td>${person(p.firstName+' '+p.lastName,p.matricule)}</td><td>${canRec?`<select class="cell" name="s_${p.id}">${opts(enumOpts(L.att),s)}</select>`:esc(L.att[s])}</td><td>${canRec?`<input class="cell" name="m_${p.id}" value="${r?.minutesLate??''}" inputmode="numeric">`:(r?.minutesLate??'')}</td><td>${canRec?`<input class="cell" style="width:180px;text-align:left" name="r_${p.id}" value="${esc(r?.reason||'')}">`:esc(r?.reason||'')}</td><td class="right">${r&&r.status!=='PRESENT'?(r.justified?st('ok','Justifiée'):canJust&&r.id?btn('Justifier','btn-text',`data-act="justify" data-id="${r.id}"`):''):''}</td>`); }),'Aucun élève dans cette classe.')+(canRec?`<div style="padding:12px 16px;display:flex;gap:10px;align-items:center">${btn('Enregistrer l’appel','btn-ink','type="submit"','check')}<span class="muted">Les familles des absents sont prévenues par SMS.</span><p class="err" id="fErr"></p></div>`:''),'','pb flush')}${canRec?'</form>':''}`;
   V._roll=pupils; };
 FORMS.roll=async v=>{ const marks=V._roll.map(p=>({studentId:p.id,status:v['s_'+p.id],minutesLate:nn(v['m_'+p.id]),reason:nn(v['r_'+p.id])}));
-  const r=await API.post('/api/academics/attendance',{classId:UI.cl,date:UI.day,marks}); if(r?.queued) return; toast(`Appel enregistré${r.familiesTexted?` · ${r.familiesTexted} famille(s) prévenue(s)`:''}`); App.reload(); };
+  const r=await API.post('/api/academics/attendance',{classId:UI.cl,date:UI.day,marks}); if(r?.queued) return App.reload(); toast(`Appel enregistré${r.familiesTexted?` · ${r.familiesTexted} famille(s) prévenue(s)`:''}`); App.reload(); };
 ACT.justify=d=>form('Justifier l’absence',fld('Motif',inp('reason','','required placeholder="Certificat médical…"')),async v=>{ await API.post(`/api/academics/attendance/${d.id}/justify`+q({reason:v.reason})); closeAll(); toast('Absence justifiée'); App.reload(); });
 
 /* ---------------- Grades ---------------- */
@@ -65,20 +67,21 @@ V.notes=async(el,asmId)=>{ if(asmId) return gradeSheet(el,asmId);
 ACT.newAsm=async()=>{ let asg=App.space==='teacher'?(await mine()).filter(a=>a.classId===UI.cl):await API.get(`/api/academics/classes/${UI.cl}/assignments`); const ps=await D.periods();
   form('Nouvelle évaluation',`${fld('Matière',pick('assignmentId',asg.map(a=>[a.id,a.subject]),'','Choisir','required'))}${fld('Titre',inp('title','','required placeholder="Devoir n°1"'))}<div class="grid-form">${fld('Type',pick('type',enumOpts(L.asmt),'HOMEWORK'))}${fld('Période',pick('periodId',ps.map(p=>[p.id,p.name]),UI.pe))}${fld('Date',inp('heldOn',today(),'type="date"'))}${fld('Noté sur',inp('maxScore','20','inputmode="decimal"'))}${fld('Poids',inp('weight','1','inputmode="decimal"'))}</div>`,
   async v=>{ const a=await API.post('/api/academics/assessments',{...v,maxScore:+v.maxScore.replace(',','.'),weight:+v.weight.replace(',','.')}); closeAll(); App.go('notes/'+a.id); }); };
-async function gradeSheet(el,id){ const cl=await myClasses(), list=await API.get(`/api/academics/classes/${UI.cl}/assessments`).catch(()=>[]);
+async function gradeSheet(el,id){ V._blank=false; const cl=await myClasses(), list=await API.get(`/api/academics/classes/${UI.cl}/assessments`).catch(()=>[]);
   let a=list.find(x=>x.id===id); if(!a){ for(const c of cl){ const l=await API.get(`/api/academics/classes/${c.id}/assessments`); a=l.find(x=>x.id===id); if(a){ UI.cl=c.id; break; } } }
-  const [saved,roster]=await Promise.all([API.get(`/api/academics/assessments/${id}/grades`),API.get(`/api/school/classes/${UI.cl}/students`)]), edit=App.can('grades.enter');
+  const [saved,roster]=await Promise.all([API.get(`/api/academics/assessments/${id}/grades`).catch(e=>{ if(e.status!==0) throw e; V._blank=true; return []; }),API.get(`/api/school/classes/${UI.cl}/students`)]), edit=App.can('grades.enter')&&!V._blank;   // saving a blank sheet would erase marks this device does not have
   // One row per pupil of the class, with the grade already entered if there is one.
   const by=new Map(saved.map(g=>[g.studentId,g]));
-  const grades=roster.map(p=>by.get(p.id)||{studentId:p.id,student:p.lastName+' '+p.firstName,score:null,absent:false,comment:null});
+  const grades=roster.map(p=>({studentId:p.id,student:p.lastName+' '+p.firstName,score:null,absent:false,comment:null,...by.get(p.id)}));
   saved.filter(g=>!roster.some(p=>p.id===g.studentId)).forEach(g=>grades.push(g));
   el.innerHTML=`${head(`<a href="#/notes">Notes</a> › ${esc(a?.subject||'')}`,esc(a?.title||'Évaluation'),[a&&!a.publishedAt&&App.can('grades.publish')&&btn('Publier aux familles','btn-ink','data-act="publish" data-id="'+id+'"','msg')].filter(Boolean).join(''))}
   ${a?`<p class="muted" style="margin:-4px 0 14px">${esc(lab(L.asmt,a.type))} · ${day(a.heldOn)} · sur ${num(a.maxScore)} · ${esc(a.period)} · ${a.publishedAt?'publiée le '+when(a.publishedAt):'pas encore publiée (les familles ne la voient pas)'}</p>`:''}
+  ${V._blank?'<p class="muted" style="margin:-4px 0 14px">Les notes déjà saisies ne sont pas sur cet appareil : ouvrez cette évaluation avec internet avant de la modifier.</p>':''}
   ${edit?'<form data-form="grades">':''}${panel('Notes',`${grades.length} élèves`,table(['Élève','>Note','Absent','Appréciation'],grades.map(g=>row(`<td>${esc(g.student)}</td><td class="right">${edit?`<input class="cell" name="n_${g.studentId}" value="${g.score??''}" inputmode="decimal">`:num(g.score)}</td><td>${edit?`<input type="checkbox" name="a_${g.studentId}" ${g.absent?'checked':''}>`:(g.absent?'Absent':'')}</td><td>${edit?`<input class="cell" style="width:220px;text-align:left" name="c_${g.studentId}" value="${esc(g.comment||'')}">`:esc(g.comment||'')}</td>`)))+(edit?`<div style="padding:12px 16px;display:flex;gap:10px;align-items:center">${btn('Enregistrer','btn-ink','type="submit"')}<p class="err" id="fErr"></p></div>`:''),'','pb flush')}${edit?'</form>':''}`;
   V._gr={id,grades,max:a?.maxScore}; }
 FORMS.grades=async v=>{ const {id,grades,max}=V._gr; const body=grades.map(g=>{ const s=v['n_'+g.studentId].replace(',','.'); return {studentId:g.studentId,score:s===''?null:+s,absent:!!v['a_'+g.studentId],comment:nn(v['c_'+g.studentId])}; });
   const bad=body.find(b=>b.score!==null&&(isNaN(b.score)||b.score<0||(max&&b.score>max))); if(bad) return err(`Une note n’est pas valable (0 à ${num(max)}).`);
-  const r=await API.put(`/api/academics/assessments/${id}/grades`,body); if(r?.queued) return; toast('Notes enregistrées'); App.reload(); };
+  const r=await API.put(`/api/academics/assessments/${id}/grades`,body); if(r?.queued) return App.reload(); toast('Notes enregistrées'); App.reload(); };
 ACT.publish=async d=>{ if(!confirm('Publier ces notes ? Les familles les verront et recevront un SMS.')) return; const r=await API.post(`/api/academics/assessments/${d.id}/publish`); toast(`Notes publiées · moyenne ${num(r.statistics?.mean)} · ${r.familiesTexted} SMS`); App.reload(); };
 
 /* ---------------- Results and report cards ---------------- */
@@ -130,24 +133,24 @@ V.heures=async el=>{ const to=UI.hto||today(), from=UI.hfrom||to.slice(0,8)+'01'
   ${panel('Heures assurées','Pour la paie des vacataires',table(['Enseignant','>Cours pointés','>Absences','>Heures'],rows.map(r=>row(`<td>${esc(r.teacher)}</td><td class="right">${r.lectures}</td><td class="right">${r.absent}</td><td class="right"><b>${num(r.hoursTaught,1)}</b></td>`)),'Aucun cours pointé sur la période.'),'','pb flush')}`; };
 ACT.check=async()=>{ const cl=await pickClass(), slots=(await Promise.all(cl.map(c=>API.get(`/api/academics/classes/${c.id}/timetable`)))).flat().filter(s=>s.weekday===((new Date().getDay()+6)%7)+1);
   form('Pointer un cours',`${fld('Cours d’aujourd’hui',pick('slotId',slots.map(s=>[s.id,`${hm(s.startsAt)} ${s.className} · ${s.subject} · ${s.teacher||''}`]),'','Choisir','required'))}<div class="grid-form">${fld('Statut',pick('status',[['PRESENT','Présent'],['LATE','En retard'],['ABSENT','Absent']],'PRESENT'))}${fld('Arrivé à',inp('arrivedAt','','type="time"'))}</div>`,
-  async v=>{ await API.post('/api/academics/lecture-checks',{slotId:v.slotId,date:today(),status:v.status,arrivedAt:nn(v.arrivedAt)}); closeAll(); toast('Cours pointé'); App.reload(); }); };
+  async v=>{ const r=await API.post('/api/academics/lecture-checks',{slotId:v.slotId,date:today(),status:v.status,arrivedAt:nn(v.arrivedAt)}); closeAll(); if(!r?.queued) toast('Cours pointé'); App.reload(); }); };
 
 /* ---------------- Preschool skills ---------------- */
 V.competences=async el=>{ const cl=await pickClass(), ps=await pickPeriod(); const pupils=UI.cl?await API.get(`/api/school/classes/${UI.cl}/students`):[];
   if(!pupils.some(p=>p.id===UI.kid)) UI.kid=pupils[0]?.id;
-  const sk=UI.kid&&UI.pe?await API.get(`/api/academics/students/${UI.kid}/skills`+q({periodId:UI.pe})):[];
+  const sk=UI.kid&&UI.pe?await API.get(`/api/academics/students/${UI.kid}/skills`+q({periodId:UI.pe})).catch(e=>{ if(e.status!==0) throw e; return null; }):[];
   el.innerHTML=`${head('Préscolaire','Livret de compétences',UI.kid?btn('Évaluer une compétence','btn-ink','data-act="skill"','plus'):'')}${classBar(cl,periodSel(ps)+(pupils.length?sel('kid',pupils.map(p=>[p.id,p.firstName+' '+p.lastName]),UI.kid):''))}
-  <p class="muted" style="margin:-4px 0 14px">Au préscolaire, pas de notes : chaque compétence est acquise, en cours ou non acquise.</p>
-  <div class="cols c-11">${Object.entries(L.skillD).map(([k,l])=>panel(l,'',sk.filter(s=>s.domain===k).map(s=>`<p style="margin:6px 0">${s.level==='ACQUIRED'?st('ok','Acquis'):s.level==='IN_PROGRESS'?st('warn','En cours'):st('bad','Non acquis')} ${esc(s.skill)}${s.comment?`<br><small class="muted">${esc(s.comment)}</small>`:''}</p>`).join('')||'<p class="muted">Rien d’évalué.</p>')).join('')}</div>`; };
+  <p class="muted" style="margin:-4px 0 14px">Au préscolaire, pas de notes : chaque compétence est acquise, en cours ou non acquise.${sk?'':' <b>Le livret de cet élève n’est pas encore sur cet appareil.</b>'}</p>
+  <div class="cols c-11">${Object.entries(L.skillD).map(([k,l])=>panel(l,'',(sk||[]).filter(s=>s.domain===k).map(s=>`<p style="margin:6px 0">${s.level==='ACQUIRED'?st('ok','Acquis'):s.level==='IN_PROGRESS'?st('warn','En cours'):st('bad','Non acquis')} ${esc(s.skill)}${s.comment?`<br><small class="muted">${esc(s.comment)}</small>`:''}</p>`).join('')||'<p class="muted">Rien d’évalué.</p>')).join('')}</div>`; };
 ACT.skill=()=>form('Évaluer une compétence',`${fld('Domaine',pick('domain',enumOpts(L.skillD),'LANGUAGE'))}${fld('Compétence',inp('skill','','required placeholder="Reconnaît les couleurs"'))}${fld('Niveau',pick('level',enumOpts(L.skillL),'IN_PROGRESS'))}${fld('Observation',area('comment'))}`,
-  async v=>{ await API.post('/api/academics/skills',{...v,studentId:UI.kid,periodId:UI.pe,comment:nn(v.comment)}); closeAll(); toast('Enregistré'); App.reload(); });
+  async v=>{ const r=await API.post('/api/academics/skills',{...v,studentId:UI.kid,periodId:UI.pe,comment:nn(v.comment)}); closeAll(); if(!r?.queued) toast('Enregistré'); App.reload(); });
 
 /* ---------------- Teacher space ---------------- */
 V.jour=async el=>{ const [slots,asg]=await Promise.all([API.get('/api/academics/my-timetable'),mine()]), wd=((new Date().getDay()+6)%7)+1, todays=slots.filter(s=>s.weekday===wd).sort((a,b)=>String(a.startsAt).localeCompare(b.startsAt));
   el.innerHTML=`${head(dayLong(new Date()),'Bonjour '+esc(App.me.name.split(' ')[0]))}
   <div class="cols c-21">${panel('Mes cours aujourd’hui',`${todays.length}`,todays.length?`<section class="big-rows">${todays.map(s=>`<div>${ic('cal','muted')}<span><b style="font-weight:600">${hm(s.startsAt)}–${hm(s.endsAt)} · ${esc(s.subject)}</b><small>${esc(s.className)}${s.room?' · '+esc(s.room):''}</small></span>${btn('Faire l’appel','btn-line',`data-act="rollFor" data-c="${esc(asg.find(a=>a.id===s.assignmentId)?.classId||'')}"`)}</div>`).join('')}</section>`:'<p class="muted">Pas de cours aujourd’hui.</p>')}
   ${panel('Raccourcis','',`<div style="display:flex;flex-direction:column;gap:10px">${btn('Saisir des notes','btn-line','data-go="notes"','grade')}${btn('Cahier de textes','btn-line','data-go="classes"','book')}${btn('Envoyer une annonce','btn-line','data-go="annonces"','msg')}</div>`)}</div>`; };
-ACT.rollFor=d=>{ if(d.c) UI.cl=d.c; UI.day=today(); App.go('presences'); };
+ACT.rollFor=d=>{ if(d.c) UI.cl=d.c; UI.day=UI.dayOn=today(); App.go('presences'); };
 V.classes=async el=>{ const asg=await mine();
   el.innerHTML=`${head('Mon travail','Mes classes')}${panel('Mes enseignements',`${asg.length}`,asg.length?`<section class="big-rows">${asg.map(a=>`<div>${ic('book','muted')}<span><b style="font-weight:600">${esc(a.className)} · ${esc(a.subject)}</b><small>${num(a.weeklyHours)} h par semaine</small></span><span style="margin-left:auto;display:flex;gap:6px">${btn('Appel','btn-text',`data-act="rollFor" data-c="${a.classId}"`)}${btn('Notes','btn-text',`data-act="notesFor" data-c="${a.classId}"`)}${btn('Cahier de textes','btn-text',`data-act="lessons" data-id="${a.id}" data-n="${esc(a.className+' · '+a.subject)}"`)}</span></div>`).join('')}</section>`:'<p class="muted">Aucune classe ne vous est encore attribuée. Voyez le service académique.</p>')}`; };
 ACT.notesFor=d=>{ UI.cl=d.c; App.go('notes'); };

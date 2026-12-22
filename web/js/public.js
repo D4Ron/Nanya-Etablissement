@@ -34,6 +34,6 @@ const Pub = {
   familyCode(c){ this.shell(`<h1 style="font-family:var(--serif);font-weight:400;font-size:38px;margin:0 0 6px">Saisissez le code</h1><p class="muted" style="margin:0 0 22px">Si ce numéro est connu de l’école, un code vient d’être envoyé par SMS. Il est valable 15 minutes.</p>
     <form class="panel paysheet" id="fcForm" style="padding:22px">${fld('Code reçu par SMS',inp('code','','required inputmode="numeric" autocomplete="one-time-code"'))}${fld('Votre nom',inp('name','','required'))}${fld('Choisissez un mot de passe (8 caractères au moins)','<input name="password" type="password" minlength="8" required>')}<p class="err" id="fErr"></p>${btn('Créer mon accès','btn-ink btn-lg','type="submit"')}</form>`);
     $('#fcForm').addEventListener('submit',async e=>{ e.preventDefault(); const v=values(e.target); err('');
-      try{ const r=await API.post('/api/auth/signup/verify',{...c,...v},{noEst:true}); API.token=r.token; App.me=r.account; history.replaceState(null,'','#/'); $('#public').hidden=true; await App.enter(); }
+      try{ const r=await API.post('/api/auth/signup/verify',{...c,...v},{noEst:true}); API.token=r.token; localStorage.setItem('nanya.uid',r.account.id); App.me=r.account; history.replaceState(null,'','#/'); $('#public').hidden=true; await App.enter(); App.settle(); }
       catch(x){ err(x.message); } }); },
 };

@@ -383,6 +383,7 @@ story.append(table([
     ["<b>DB_PASSWORD</b>", "Mot de passe de la base.", "Obligatoire. openssl rand -hex 24. Ne plus le changer ensuite (chap. 6)."],
     ["<b>REPLICATION_PASSWORD</b>", "Copie de la base vers la base de secours.", "Obligatoire. openssl rand -hex 24 (lettres et chiffres)."],
     ["<b>JWT_SECRET</b>", "Signe les connexions.", "Obligatoire. openssl rand -base64 48."],
+    ["<b>SESSION_REMEMBER_DAYS</b>", "Durée de « Rester connecté », en jours.", "Vide : 30. Prolongée tant que l'appareil est utilisé en ligne."],
     ["<b>NANYA_ADMIN_EMAIL</b> / <b>NANYA_ADMIN_PASSWORD</b>", "Premier super administrateur.", "Au premier démarrage seulement, puis supprimer."],
     ["<b>NANYA_EDITION</b>", "Modules installés.", "ETABLISSEMENT."],
     ["<b>NANYA_MODULES_ADD</b> / <b>NANYA_MODULES_REMOVE</b>", "Ajuster les modules.", "Vides. Liste séparée par des virgules (UNIVERSITY, PRESCHOOL...)."],

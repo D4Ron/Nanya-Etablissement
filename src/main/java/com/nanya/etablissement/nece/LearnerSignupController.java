@@ -48,6 +48,6 @@ public class LearnerSignupController {
             a.setPasswordHash(encoder.encode(r.password()));
             accounts.save(a);
         });
-        return auth.login(new AuthController.LoginRequest(email, r.password()));
+        return auth.login(new AuthController.LoginRequest(email, r.password(), false));
     }
 }

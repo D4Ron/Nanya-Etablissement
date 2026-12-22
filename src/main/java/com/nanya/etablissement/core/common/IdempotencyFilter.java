@@ -51,6 +51,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
 
     private final Repo requests;
 
+    @org.springframework.beans.factory.annotation.Value("${nanya.session.remember-days}")
+    private int rememberDays;
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !WRITES.contains(request.getMethod()) || request.getHeader(HEADER) == null
@@ -128,11 +131,12 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
     }
 
-    /** Keys are only needed while a device may still resend: one week. */
+    /** Keys are needed while a device may still resend: longer than it can stay signed in offline. */
     @Scheduled(cron = "0 40 3 * * *")
     public void forgetOldKeys() {
+        int days = Math.max(7, rememberDays + 7);
         try {
-            int n = requests.deleteOlderThan(Instant.now().minus(Duration.ofDays(7)));
+            int n = requests.deleteOlderThan(Instant.now().minus(Duration.ofDays(days)));
             if (n > 0) {
                 log.info("{} old idempotency keys removed", n);
             }

@@ -33,8 +33,10 @@ story.append(P(
 story += section("1. Se connecter")
 story += steps([
     "Ouvrez l'adresse de l'école dans un navigateur (ordinateur ou téléphone), par exemple "
-    "<b>https://ecole.example.tg</b>.",
-    "Tapez votre <b>e-mail ou votre numéro de téléphone</b>, puis votre mot de passe.",
+    "<b>https://ecole.example.tg</b>. La page d'accueil présente l'application : cliquez sur <b>Se connecter</b>.",
+    "Tapez votre <b>e-mail ou votre numéro de téléphone</b>, puis votre mot de passe. "
+    "Laissez <b>Rester connecté sur cet appareil</b> coché sur votre téléphone ou votre ordinateur ; décochez-le "
+    "sur un ordinateur partagé.",
     "À la première connexion, le mot de passe reçu est <b>provisoire</b> : l'application demande d'en choisir "
     "un nouveau (8 caractères au moins) avant d'aller plus loin.",
 ])
@@ -65,14 +67,23 @@ story.append(P(
 
 story.append(P("Sans connexion", "h3"))
 story.append(P(
-    "Quand le réseau coupe, l'application reste utilisable sur l'appareil où l'on s'est déjà connecté : elle "
-    "montre les dernières données vues, avec un bandeau <b>Hors connexion · données du ...</b>. Les enseignants "
-    "peuvent continuer à <b>faire l'appel</b>, <b>saisir des notes</b> et <b>remplir le cahier de textes</b> : ces "
+    "La première connexion demande internet. Ensuite, si <b>Rester connecté</b> est coché, l'appareil enregistre "
+    "les données de votre espace et l'application s'ouvre sans réseau et sans mot de passe, avec un bandeau "
+    "<b>Hors connexion · données du ...</b>. Tant qu'elle est ouverte et connectée, elle se met à jour toute seule "
+    "toutes les 15 minutes ; elle ne le fait pas quand elle est fermée. Sans réseau, on peut continuer à "
+    "<b>faire l'appel</b>, <b>saisir des notes</b>, <b>remplir le cahier de textes</b>, le livret de compétences, "
+    "la présence des enseignants et <b>enregistrer une candidature</b> : ces "
     "enregistrements attendent sur l'appareil (le bandeau en donne le nombre) et partent seuls dès le retour de la "
     "connexion, avec la date du jour où ils ont été faits. Les données sont alors actualisées. Chaque envoi n'est "
     "compté qu'une fois, même s'il part deux fois."))
 story += bullets([
-    "Les paiements, les inscriptions, les comptes et le contrôle des badges demandent la connexion : ils ont "
+    "La connexion reste valable <b>30 jours</b> et se prolonge chaque jour où l'application est utilisée avec "
+    "internet. Après 30 jours sans internet, il faut se reconnecter en ligne.",
+    "<b>Mon compte</b>, cadre <b>Hors connexion</b> : date de la dernière mise à jour, enregistrements en attente "
+    "et bouton <b>Mettre à jour maintenant</b>.",
+    "Téléphone perdu ou volé : <b>changez votre mot de passe</b> (ou demandez au secrétariat de le réinitialiser). "
+    "Cela déconnecte tous les autres appareils dès qu'ils retrouvent internet.",
+    "Les paiements, les inscriptions définitives, les comptes et le contrôle des badges demandent la connexion : ils ont "
     "besoin de la réponse du serveur tout de suite.",
     "Si le serveur refuse un enregistrement fait hors connexion (par exemple une note au-dessus du barème), le "
     "bandeau le signale : <b>Voir</b> montre lequel, pour le refaire.",

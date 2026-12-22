@@ -13,7 +13,8 @@ const App = {
     if(location.hash.startsWith('#/inscription/')||location.hash.startsWith('#/acces-famille')) return Pub.route();
     if(!API.token) return location.hash==='#/connexion'?this.showLogin():Home.show();
     try{ this.me=await API.get('/api/me',{noEst:true}); }catch{ return location.hash==='#/connexion'?this.showLogin():Home.show(); }
-    Offline.paint(); setTimeout(()=>Offline.sync(),1500);
+    if(!navigator.onLine&&Session.expired) return this.signOut('Votre session est terminée sur cet appareil. Reconnectez-vous dès que vous avez internet.');
+    Offline.paint(); setTimeout(()=>Offline.tick(),1500);
     if(this.me.mustChangePassword) return this.showPasswordChange(true);
     await this.enter();
   },
@@ -101,13 +102,15 @@ const App = {
     return this.paint($('#view'),k,args);
   },
   async paint(el,k,args){
-    this.current=[el,k,args]; el.innerHTML=loading();
+    this.current=[el,k,args]; this.dirty=false; el.innerHTML=loading();
     try{ await V[k](el,...args); countUp(el); }
     catch(e){ if(e.status!==401) el.innerHTML=`${head('Erreur','Impossible d’afficher cette page')}${panel('Ce qui s’est passé','',`<p>${esc(e.message)}</p>`)}`; }
     window.scrollTo({top:0,behavior:'instant'});
   },
   /** Repaints the current screen in place (after a change). */
-  async reload(){ if(!this.current) return; const [el,k,args]=this.current; const y=scrollY; STILL=true; try{ await V[k](el,...args); }catch(e){ toast(e.message); } STILL=false; window.scrollTo({top:y,behavior:'instant'}); },
+  /** Repaints after a background update, unless the person is in the middle of something. */
+  quiet(){ if(!this.me||this.dirty||$('#modal').classList.contains('on')||document.activeElement?.matches('#view input,#view textarea,#fview input,#fview textarea')) return; return this.reload(); },
+  async reload(){ if(!this.current) return; this.dirty=false; const [el,k,args]=this.current; const y=scrollY; STILL=true; try{ await V[k](el,...args); }catch(e){ toast(e.message); } STILL=false; window.scrollTo({top:y,behavior:'instant'}); },
   go(path){ if(location.hash==='#/'+path) this.route(); else location.hash='#/'+path; },
 
   /* ---------- Sign-in ---------- */
@@ -118,25 +121,28 @@ const App = {
       <div><h3>Connexion</h3><p class="sub">Avec votre e-mail ou votre numéro de téléphone.</p></div>
       <div class="field"><label for="lgId">Identifiant</label><input id="lgId" name="identifier" autocomplete="username" required></div>
       <div class="field"><label for="lgPw">Mot de passe</label><input id="lgPw" name="password" type="password" autocomplete="current-password" required></div>
-      <p class="lg-msg" id="lgMsg">${esc(msg)}</p>
+      <label class="chk lg-keep"><input type="checkbox" id="lgKeep" checked><span><b>Rester connecté sur cet appareil</b><small>L’application s’ouvre ensuite sans mot de passe, même sans internet. À décocher sur un ordinateur partagé.</small></span></label>
+      <p class="lg-msg" id="lgMsg">${esc(msg||(navigator.onLine?'':'Pas de connexion : il faut internet pour se connecter la première fois.'))}</p>
       <button class="btn btn-ink btn-lg" type="submit" id="lgBtn">Se connecter</button>
       <div class="lg-links"><a href="#/acces-famille">Parent : créer mon accès</a><span class="muted">Mot de passe oublié : voyez le secrétariat</span></div>
       <div class="lg-install">${Install.button('btn-text')}</div>
     </form>`;
     $('#lgForm').addEventListener('submit',async e=>{ e.preventDefault(); const b=$('#lgBtn'); b.disabled=true; b.textContent='Connexion…';
-      try{ const r=await API.post('/api/auth/login',{identifier:$('#lgId').value.trim(),password:$('#lgPw').value},{noEst:true});
-        API.token=r.token; this.me=r.account; if(this.me.superAdmin) API.est=null; if(this.me.mustChangePassword) return this.showPasswordChange(true); history.replaceState(null,'',location.pathname); await this.enter(); }
+      try{ const r=await API.post('/api/auth/login',{identifier:$('#lgId').value.trim(),password:$('#lgPw').value,remember:$('#lgKeep').checked},{noEst:true});
+        API.token=r.token; this.me=r.account; localStorage.setItem('nanya.uid',r.account.id); if(this.me.superAdmin) API.est=null; if(this.me.mustChangePassword) return this.showPasswordChange(true); history.replaceState(null,'',location.pathname); await this.enter(); this.settle(); }
       catch(x){ $('#lgMsg').textContent=x.status===401||x.status===400?'Identifiant ou mot de passe incorrect.':x.message; }
       finally{ b.disabled=false; b.textContent='Se connecter'; } });
     $('#lgId').focus();
   },
+  /** After sign-in: ask the browser to keep the data, then download it. */
+  settle(){ if(Session.remembered) navigator.storage?.persist?.().catch(()=>{}); setTimeout(()=>Offline.refresh(),800); },
   showPasswordChange(first){
     $('#login').classList.remove('hide'); $('#app').hidden=true; $('#family').hidden=true; $('#home').hidden=true;
     $('#lgPane').innerHTML=`<form id="pwForm"><div><h3>${first?'Choisissez votre mot de passe':'Changer de mot de passe'}</h3><p class="sub">${first?'Le mot de passe reçu est provisoire. Choisissez le vôtre (8 caractères au moins).':''}</p></div>
       <div class="field"><label>Mot de passe actuel</label><input name="currentPassword" type="password" required></div>
       <div class="field"><label>Nouveau mot de passe</label><input name="newPassword" type="password" minlength="8" required></div>
       <p class="lg-msg" id="lgMsg"></p><button class="btn btn-ink btn-lg" type="submit">Enregistrer</button></form>`;
-    $('#pwForm').addEventListener('submit',async e=>{ e.preventDefault(); try{ await API.post('/api/me/password',values(e.target),{noEst:true}); this.me=await API.get('/api/me',{noEst:true}); toast('Mot de passe enregistré'); await this.enter(); }catch(x){ $('#lgMsg').textContent=x.message; } });
+    $('#pwForm').addEventListener('submit',async e=>{ e.preventDefault(); try{ await API.post('/api/me/password',values(e.target),{noEst:true}); this.me=await API.get('/api/me',{noEst:true}); toast('Mot de passe enregistré'); await this.enter(); this.settle(); }catch(x){ $('#lgMsg').textContent=x.message; } });
   },
   signOut(msg){ Offline.forget(); localStorage.removeItem('nanya.uid'); API.token=null; this.me=null; this.E=null; history.replaceState(null,'',location.pathname+'#/connexion'); this.showLogin(msg||''); },
 
@@ -153,14 +159,17 @@ ACT.readAll=async()=>{ await API.post('/api/notifications/read-all'); App.bell()
 /* ---------- My account ---------- */
 V.compte=async el=>{ const m=App.me;
   el.innerHTML=`${head('Compte','Mon compte')}<div class="cols c-11">${panel('Mes informations','',`<dl class="kv"><dt>Nom</dt><dd>${esc(m.name)}</dd><dt>E-mail</dt><dd>${esc(m.email||'—')}</dd><dt>Téléphone</dt><dd>${esc(m.phone||'—')}</dd><dt>Établissement</dt><dd>${m.superAdmin?'Tous, sans rattachement':esc(App.E.name)}</dd><dt>Rôles</dt><dd>${esc(App.who()||'—')}</dd></dl>`)}
+  ${await Offline.card()}
   ${Install.installed?'':panel('Application','Téléphone, tablette, ordinateur',`<p style="margin-top:0">Installez Nanya pour l’ouvrir depuis l’écran d’accueil ou le bureau, comme une application, sans taper l’adresse.</p>${Install.button('btn-ink')}`)}
   ${panel('Mot de passe','8 caractères au moins',`<form class="paysheet" data-form="pw" style="padding:0">${fld('Mot de passe actuel','<input name="currentPassword" type="password" required>')}${fld('Nouveau mot de passe','<input name="newPassword" type="password" minlength="8" required>')}<p class="err" id="fErr"></p>${btn('Changer le mot de passe','btn-ink','type="submit"')}</form>`)}</div>`; };
-FORMS.pw=async v=>{ await API.post('/api/me/password',v,{noEst:true}); toast('Mot de passe changé'); App.reload(); };
+FORMS.pw=async v=>{ await API.post('/api/me/password',v,{noEst:true}); toast('Mot de passe changé : vos autres appareils devront se reconnecter'); App.reload(); };
 
 /* ---------- Events ---------- */
 document.addEventListener('click',async e=>{ const t=e.target;
   if(t.id==='scrim'||t.id==='modal'||t.closest('[data-close]')){ closeAll(); return; }
-  if(t.closest('[data-logout]')){ App.signOut(); return; }
+  if(t.closest('[data-logout]')){ const n=(await Offline.pending()).length;
+    if((n||!navigator.onLine)&&!confirm(`${n?`${n} enregistrement(s) pas encore envoyé(s) : ils partiront à votre prochaine connexion sur cet appareil.\n`:''}${navigator.onLine?'':'Vous êtes hors connexion : il faudra internet pour vous reconnecter.\n'}Se déconnecter quand même ?`)) return;
+    App.signOut(); return; }
   if(t.closest('[data-bell]')){ App.openBell(); return; }
   if(t.closest('#burger')){ $('#side').classList.add('on'); $('#scrim').classList.add('on'); return; }
   const g=t.closest('[data-go]'); if(g){ App.go(g.dataset.go); return; }
@@ -173,6 +182,7 @@ document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-fo
 document.addEventListener('change',e=>{ const u=e.target.dataset.ui; if(!u) return;
   if(u==='est'){ App.open(e.target.value); return; }
   UI[u]=e.target.value; App.reload(); });
+document.addEventListener('input',e=>{ if(e.target.closest('#view form[data-form]')) App.dirty=true; });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeAll(); });
 $('#gSearch').addEventListener('keydown',e=>{ if(e.key==='Enter'&&App.can('students.view')){ UI.q=e.target.value.trim(); e.target.blur(); App.go('eleves'); } });
 window.addEventListener('hashchange',()=>App.route());

@@ -72,13 +72,22 @@ tracking, family sign-up). Menus are built from the caller's permissions and the
 establishment's modules (`GET /api/me`), so a role never sees a screen it may not use.
 The design system (`styles.css`) is shared with the static demo in `demo/`.
 
-It is installable (manifest, service worker) and works offline (`web/js/offline.js`): every
-API read is kept in IndexedDB per account and shown, with a banner, when the network or the
-main database is down (network error or 502/503/504). Roll call, marks, the lesson log and
-notifications read are queued instead and replayed when the connection returns; each carries
-an `Idempotency-Key`, and `IdempotencyFilter` keeps the first answer per account and key for
-seven days, so a write sent twice is applied once. Payments, admissions, accounts and the gate
-are never queued.
+The landing page (`home.js`, `home.css`) comes before sign-in; the demo uses the same two files.
+
+It is installable and works offline. `sw.js` saves every file of the application on the first
+visit. `web/js/offline.js` keeps the data in IndexedDB, per account: at sign-in, then every 15
+minutes while the application is open and online (heavier parts once a day), it downloads what
+the person's screens read; reads fall back to that copy, with a banner, when the network is down
+or very slow, or the main database is down (502/503/504). Nothing refreshes while it is closed.
+Roll call, marks, the lesson log, skills, teacher presence, applications and notifications read
+are queued and replayed when the connection returns; each carries an `Idempotency-Key`, and
+`IdempotencyFilter` keeps the first answer longer than a remembered session lasts, so a write
+sent twice is applied once. Payments, enrolments, accounts and the gate are never queued.
+
+"Stay signed in" gives a 30-day token (`SESSION_REMEMBER_DAYS`), renewed at most daily through
+the `X-Session-Token` response header. Tokens carry the account's `session_version` (V13), which
+a new password increments: that signs every other device out. A shared computer (box unticked)
+gets a short token and keeps only the pages it opened.
 
 ## Backup database
 
@@ -136,7 +145,7 @@ From needs interviews with establishments, on top of the brief:
 | Remote payment with automatic confirmation | online payment confirmed by the provider's webhook |
 | Mostly part-time teachers, teacher presence | contract type, teacher clock-in and hours |
 | Several campuses | `core`: campuses |
-| Unstable internet; must keep working offline | not built yet: a local site server synchronised with the cloud (ids are already UUID v7) |
+| Unstable internet; must keep working offline | the installed application works offline and synchronises; a local site server is not built (ids are already UUID v7) |
 
 ## Not built yet
 

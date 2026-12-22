@@ -63,7 +63,7 @@ public class AuthService {
     }
 
     @Transactional
-    public void changePassword(AuthenticatedAccount caller, String current, String next) {
+    public Account changePassword(AuthenticatedAccount caller, String current, String next) {
         Account account = accounts.findById(caller.id()).orElseThrow();
         if (!encoder.matches(current, account.getPasswordHash())) {
             throw new BadRequestException("Mot de passe actuel incorrect.");
@@ -73,5 +73,6 @@ public class AuthService {
         }
         account.setPasswordHash(encoder.encode(next));
         account.setMustChangePassword(false);
+        return account;
     }
 }

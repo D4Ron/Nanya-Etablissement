@@ -119,7 +119,7 @@ public class FamilySignupController {
                 return null;
             }));
         }
-        return auth.login(new AuthController.LoginRequest(phone, request.password()));
+        return auth.login(new AuthController.LoginRequest(phone, request.password(), true));
     }
 
     private String normalize(String raw, String countryCode) {

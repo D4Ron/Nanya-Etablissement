@@ -41,5 +41,6 @@ Install.refresh();
 matchMedia('(display-mode: standalone)').addEventListener?.('change', () => Install.refresh());
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js')
+    .then(r => setInterval(() => { if (navigator.onLine) r.update().catch(() => {}); }, 3600000)).catch(() => {}));
 }

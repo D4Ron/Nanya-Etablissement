@@ -49,6 +49,9 @@ public class Account extends BaseEntity {
 
     private Instant lastLoginAt;
 
+    /** Carried by every token: raised with each new password, so older sessions stop working. */
+    private int sessionVersion;
+
     @jakarta.persistence.ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
     @jakarta.persistence.CollectionTable(name = "account_platform_roles", joinColumns = @jakarta.persistence.JoinColumn(name = "account_id"))
     @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
@@ -59,5 +62,12 @@ public class Account extends BaseEntity {
         this.name = name;
         this.email = email == null || email.isBlank() ? null : email.trim().toLowerCase();
         this.phone = phone;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        if (this.passwordHash != null) {
+            sessionVersion++;
+        }
+        this.passwordHash = passwordHash;
     }
 }

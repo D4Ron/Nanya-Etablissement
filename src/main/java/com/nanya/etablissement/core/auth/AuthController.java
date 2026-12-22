@@ -10,6 +10,7 @@ import com.nanya.etablissement.core.org.Establishment;
 import com.nanya.etablissement.core.org.ModuleKey;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -34,7 +35,8 @@ public class AuthController {
     private final PermissionRegistry permissions;
     private final com.nanya.etablissement.core.admin.Administrators administrators;
 
-    public record LoginRequest(@NotBlank String identifier, @NotBlank String password) {
+    /** remember: this device stays signed in (nanya.session.remember-days), renewed while it is used. */
+    public record LoginRequest(@NotBlank String identifier, @NotBlank String password, Boolean remember) {
     }
 
     public record EstablishmentAccess(UUID id, String slug, String name, String kind, String countryCode,
@@ -61,7 +63,8 @@ public class AuthController {
     @Transactional
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         Account account = auth.login(request.identifier(), request.password());
-        return new LoginResponse(jwt.issue(account.getId()), "Bearer", jwt.expirationMs(), me(account));
+        boolean remember = Boolean.TRUE.equals(request.remember());
+        return new LoginResponse(jwt.issue(account.getId(), account.getSessionVersion(), remember), "Bearer", jwt.expirationMs(remember), me(account));
     }
 
     @Operation(summary = "Le compte connecté, ses établissements, ses rôles et les modules activés")
@@ -71,11 +74,14 @@ public class AuthController {
         return me(accounts.findById(AuthenticatedAccount.require().id()).orElseThrow());
     }
 
-    @Operation(summary = "Changer son mot de passe")
+    @Operation(summary = "Changer son mot de passe : déconnecte les autres appareils, celui-ci reçoit un nouveau jeton (X-Session-Token)")
     @PostMapping("/api/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changePassword(@Valid @RequestBody PasswordChange request) {
-        auth.changePassword(AuthenticatedAccount.require(), request.currentPassword(), request.newPassword());
+    public void changePassword(@Valid @RequestBody PasswordChange request, @RequestHeader("Authorization") String authorization,
+                               HttpServletResponse response) {
+        Account account = auth.changePassword(AuthenticatedAccount.require(), request.currentPassword(), request.newPassword());
+        JwtService.Session session = jwt.session(authorization.substring(7));
+        response.setHeader(JwtService.RENEWED, jwt.issue(account.getId(), account.getSessionVersion(), session != null && session.remembered()));
     }
 
     private Me me(Account account) {

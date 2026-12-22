@@ -35,7 +35,7 @@ story.append(table([
     ["Base de données de secours", "Nouveau service db-standby, nouveau secret REPLICATION_PASSWORD, double d'espace disque.",
      "Oui : le démarrage s'arrête sans REPLICATION_PASSWORD."],
     ["Usage hors connexion, administrateurs, rapport de fin d'année",
-     "Migrations V9 à V12, appliquées seules au démarrage. Un administrateur n'a plus qu'un établissement : celui qui "
+     "Migrations V9 à V13, appliquées seules au démarrage. Un administrateur n'a plus qu'un établissement : celui qui "
      "en avait plusieurs garde le premier par ordre alphabétique.",
      "Automatique. Si des administrateurs existaient déjà, vérifier leur établissement (Administrateurs, Modifier)."],
 ], [150, 230, CONTENT_W - 380]))
@@ -148,9 +148,12 @@ story += bullets([
     "<b>Base de secours</b> : service db-standby, copie en continu de la base. Si la base principale est perdue, "
     f"{C('sh promote-standby.sh')} fait basculer ; le retour à la normale est au chapitre 8.2 du guide "
     "d'installation. Elle ne remplace pas la copie externe des sauvegardes.",
-    "<b>Hors connexion</b> : rien à régler sur le serveur. L'application web garde les données sur l'appareil et "
-    "renvoie l'appel, les notes et le cahier de textes au retour du réseau ; le serveur n'applique chaque envoi "
+    "<b>Hors connexion</b> : rien à régler sur le serveur. L'application web enregistre les données sur l'appareil, "
+    "les met à jour toutes les 15 minutes quand elle est ouverte, et renvoie les saisies au retour du réseau ; le serveur n'applique chaque envoi "
     "qu'une fois. Il faut le HTTPS (déjà en place) pour que cela marche sur les téléphones.",
+    f"<b>Durée de connexion</b> : 30 jours sur les appareils où « Rester connecté » est coché, prolongés à l'usage. "
+    f"Pour changer : {C('SESSION_REMEMBER_DAYS')} dans .env (facultatif). Un changement ou une réinitialisation de "
+    "mot de passe déconnecte les autres appareils de la personne.",
     f"<b>Ne pas ouvrir</b> le port 5432 de la base ni de la copie : elles ne sont jointes qu'à l'intérieur de "
     "Docker. Exception : une copie sur un second serveur (guide d'installation, 8.2), avec le port ouvert à ce "
     "seul serveur.",
@@ -164,7 +167,7 @@ story.append(table([
     ["Application", C("curl -s https://DOMAINE/actuator/health"), "{\"status\":\"UP\"}"],
     ["Copie de la base", C("docker compose exec db psql -U nanya -d nanya -c \"select state from pg_stat_replication\""), "streaming"],
     ["Paiement", "Un paiement de test depuis un compte parent (si des clés sont remplies).", "Reçu sur la facture."],
-    ["Hors connexion", "Sur un téléphone, se connecter, couper le réseau, rouvrir l'application.", "Bandeau « Hors connexion »."],
+    ["Hors connexion", "Sur un téléphone, se connecter, attendre une minute, couper le réseau, fermer et rouvrir l'application.", "L'espace s'ouvre sans mot de passe, bandeau « Hors connexion »."],
     ["Sauvegarde", "Le lendemain : nouveaux fichiers dans deploy/backups et dans le stockage externe.", "Fichiers datés du jour."],
 ], [80, 250, CONTENT_W - 330]))
 story.append(tip(

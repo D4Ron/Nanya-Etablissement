@@ -154,3 +154,21 @@ ol.steps{margin:6px 0 16px;padding-left:20px;line-height:1.6}
 #offbar button{font:inherit;font-weight:600;text-decoration:underline;background:none;border:0;color:inherit;cursor:pointer;padding:0}
 #offbar[hidden]{display:none}
 @media (max-width:700px){#demobar .dn{padding:0 8px;font-size:12px}}
+
+/* ---------- Landing page (home.css, same file as the application) and sign-in ---------- */
+#home{--t0:.55s}
+body.at-home{padding-top:0}
+.at-home #tour,.at-home #demobar{display:none}
+.lg-back{font-size:13px;color:var(--ink-2);text-decoration:none;margin-bottom:6px}.lg-back:hover{color:var(--act)}
+.lg-right .lg-keep{align-items:flex-start;gap:10px;margin:0}
+.lg-keep input{margin-top:3px;flex:none}
+.lg-keep b{font-weight:600}.lg-keep small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:2px}
+.lg-keep{display:flex}
+/* ---------- Sign-in: one photo, one centred form ---------- */
+#login{grid-template-columns:1fr 1fr}
+.lg-one .lg-photo{position:absolute;inset:0;background:url(img/hero.jpg) center 30%/cover no-repeat;filter:saturate(.88)}
+.lg-one::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,28,38,.62),rgba(20,28,38,0) 45%);pointer-events:none}
+.lg-one .lg-mast{z-index:2;text-decoration:none}
+.lg-quote{position:absolute;z-index:2;left:clamp(24px,4vw,48px);right:clamp(24px,4vw,48px);bottom:clamp(24px,4vw,44px);color:#fff;font-family:var(--serif);font-size:clamp(24px,2.4vw,32px);line-height:1.15;max-width:480px}
+@media (max-width:900px){.lg-one{height:200px!important}.lg-quote{font-size:22px}}
+@media (max-width:600px){.lg-one{height:150px!important}.lg-quote{display:none}}

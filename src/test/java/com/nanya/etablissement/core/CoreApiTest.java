@@ -122,7 +122,9 @@ class CoreApiTest extends ApiTest {
 
         send(post("/api/me/password"), "{\"currentPassword\":\"" + temporary + "\",\"newPassword\":\"caisse-2027\"}", cashier, null)
                 .andExpect(status().isNoContent());
-        get("/api/campuses", cashier, "tokoin").andExpect(status().isOk());
+        // A new password ends the sessions opened with the old one.
+        get("/api/campuses", cashier, "tokoin").andExpect(status().isUnauthorized());
+        get("/api/campuses", login("92112233", "caisse-2027"), "tokoin").andExpect(status().isOk());
 
         // The same person added again keeps their account
         send(post("/api/members"), "{\"name\":\"Yao Koffi\",\"phone\":\"+22892112233\",\"role\":\"TEACHER\"}", director, "tokoin")

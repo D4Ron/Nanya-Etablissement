@@ -111,7 +111,7 @@ public class FeeStandingController {
         s.setWarningDays(r.warningDays());
         s.setGraceDays(r.graceDays());
         s.setBlockAccess(r.blockAccess());
-        return FinanceSettingsDto.from(s);
+        return FinanceSettingsDto.from(standing.save(s));
     }
 
     @Operation(summary = "Dérogation : l'élève en retard garde l'accès jusqu'à une date")
