@@ -8,11 +8,12 @@
  */
 'use strict';
 
-const CACHE = 'nanya-demo-v21';
+const CACHE = 'nanya-demo-v22';
 const FONTS = 'nanya-fonts-1';
 const WAIT = 4000;
 const EXTRA = ['/manifest.json', '/favicon.png', '/img/app/icon-192.png', '/img/brand/nece-on-light.png',
-  ...['hero', 'prescolaire', 'salle', 'campus', 'universite'].map(p => `/img/${p}.jpg`)];
+  ...['hero', 'prescolaire', 'salle', 'campus', 'universite',
+      'enseignant', 'lecture', 'bureau', 'parent', 'lyceens', 'classe', 'diplomes'].map(p => `/img/${p}.jpg`)];
 const LOCAL = self.location.hostname === 'localhost';   // development: files change without a new ?v=
 
 const fresh = url => fetch(new Request(url, {cache: 'reload'}));

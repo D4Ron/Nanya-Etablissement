@@ -87,9 +87,17 @@
 .hm-show.flip .hm-say{order:2}.hm-show.flip{grid-template-columns:1.05fr 1fr}
 .hm-say h2{font-size:clamp(28px,3.3vw,44px)!important}
 .hm-say p{margin-top:18px;color:var(--ink-2);font-size:18px;line-height:1.55;max-width:30em}
-.hm-stage{display:grid;place-items:center;min-height:clamp(340px,36vw,460px);padding:36px clamp(16px,4vw,56px);border-radius:16px;background:var(--t-blue)}
-.hm-stage.s1{background:var(--t-lav)}.hm-stage.s2{background:var(--t-sage)}.hm-stage.s3{background:var(--t-clay);overflow:hidden;padding-bottom:0;align-items:end}
-.hm-stage>*{width:min(400px,100%)}
+/* A photo that drifts a little as the page scrolls (--y) */
+.hm-shot{border-radius:16px;overflow:hidden;background:var(--sunk)}
+.hm-shot img{display:block;width:100%;height:116%;object-fit:cover;transform:translateY(calc(-6.9% + var(--y,0%)))}
+/* A scene: the photo, and the screen in question laid over its lower edge */
+.hm-stage>.hm-shot{height:clamp(270px,32vw,430px)}
+.hm-stage>:not(.hm-shot){position:relative;width:min(350px,88%);margin:-104px 0 0 -20px}
+.flip .hm-stage>:not(.hm-shot){margin-left:auto;margin-right:-20px}
+.hm-stage.s3{position:relative}.hm-stage.s3>.hm-shot{height:clamp(420px,38vw,500px)}
+.hm-stage.s3>.hm-shot img{object-position:68% 50%}
+.flip .hm-stage.s3>.hm-phone{position:absolute;right:4%;bottom:0;width:228px!important;margin:0}
+.hm-band{height:clamp(230px,36vw,470px);margin-bottom:clamp(32px,4vw,56px)}.hm-band img{object-position:50% 38%}
 .hm-duo .ui-sms{margin:-14px -10px 0 auto;width:max-content;max-width:92%;position:relative}
 .ui-marks li{display:grid;grid-template-columns:8.2em 1fr 2.6em}
 .ui-marks li b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
@@ -140,19 +148,23 @@
 
 /* Who, how, contact */
 .hm-who{padding:clamp(72px,9vw,128px) 0 clamp(40px,5vw,64px)}
+.hm-who .hm-in{display:grid;grid-template-columns:.82fr 1fr;gap:clamp(32px,5vw,80px);align-items:stretch}
+.hm-who .hm-shot{min-height:480px;position:relative}.hm-who .hm-shot img{position:absolute;inset:0;height:100%;transform:none;object-position:12% 50%}
 .hm-who dl{margin-top:clamp(24px,4vw,48px)}
-.hm-who dl>div{display:grid;grid-template-columns:1.25fr 1fr;gap:24px;align-items:baseline;padding:clamp(18px,2.2vw,30px) 0;border-bottom:1px solid var(--rule)}
-.hm-who dt{font-family:var(--serif);font-size:clamp(23px,2.7vw,36px);line-height:1.15;transition:transform .45s var(--ease),color .3s}
+.hm-who dl>div{display:grid;gap:8px;padding:clamp(18px,2.2vw,30px) 0;border-bottom:1px solid var(--rule)}
+.hm-who dt{font-family:var(--serif);font-size:clamp(23px,2.3vw,31px);line-height:1.15;transition:transform .45s var(--ease),color .3s}
 .hm-who dl>div:hover dt{transform:translateX(14px);color:var(--accent-ink)}
 .hm-who dd{color:var(--ink-2);font-size:17px;line-height:1.5}
 .hm-start{padding:clamp(40px,5vw,64px) 0 clamp(80px,10vw,140px)}
 .hm-start ol{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,56px);margin-top:clamp(28px,4vw,52px)}
 .hm-start li>b{display:block;font-family:var(--serif);font-weight:400;font-size:64px;line-height:1;color:var(--accent)}
 .hm-start h3{font-size:19px;font-weight:600;margin:14px 0 6px}.hm-start li p{color:var(--ink-2);line-height:1.55}
-.hm-end{background:var(--t-blue);padding:clamp(72px,9vw,128px) 0;text-align:center}
-.hm-end .hm-lead{margin:18px auto 0}
-.hm-contacts{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin:40px 0 32px}
-.hm-contacts a{display:flex;align-items:center;gap:16px;min-width:310px;padding:20px 24px;border-radius:12px;background:#fff;color:var(--ink);text-decoration:none;text-align:left}
+.hm-end{background:var(--t-blue);padding:clamp(72px,9vw,128px) 0}
+.hm-end .hm-in{display:grid;grid-template-columns:1.2fr .8fr;gap:clamp(32px,6vw,96px);align-items:center}
+.hm-end .hm-shot{height:clamp(380px,42vw,560px)}.hm-end .hm-shot img{object-position:50% 25%}
+.hm-end .hm-lead{margin-top:18px}
+.hm-contacts{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin:40px 0 32px}
+.hm-contacts a{display:flex;align-items:center;gap:16px;width:min(400px,100%);padding:20px 24px;border-radius:12px;background:#fff;color:var(--ink);text-decoration:none;text-align:left}
 .hm-contacts svg.i{width:26px;height:26px;color:var(--act);transition:transform .4s var(--ease)}.hm-contacts a:hover svg.i{transform:rotate(-10deg) scale(1.15)}
 .hm-contacts small{display:block;font-size:13.5px;color:var(--muted)}.hm-contacts b{font-size:18px;font-weight:600}
 .hm-acc{color:var(--ink-2)}.hm-acc a{color:var(--act);text-underline-offset:3px}
@@ -188,7 +200,8 @@
 
 @media (max-width:900px){
   .hm-nav{display:none}.hm-bar .btn{margin-left:auto}
-  .hm-hero .hm-in,.hm-show,.hm-show.flip{grid-template-columns:minmax(0,1fr)}
+  .hm-hero .hm-in,.hm-show,.hm-show.flip,.hm-who .hm-in,.hm-end .hm-in{grid-template-columns:minmax(0,1fr)}
+  .hm-stage>.hm-shot{height:clamp(240px,62vw,460px)}.hm-who .hm-shot{min-height:0;height:clamp(260px,70vw,480px)}
   .hm-show.flip .hm-say{order:0}
   .hm-scene{height:clamp(380px,96vw,560px)}.hm-photo{left:0}.f-roll{left:-6px}.f-sms{right:-6px}
   .hm-more{grid-template-columns:1fr 1fr}
@@ -197,7 +210,6 @@
   .hm-link{width:220px;height:70px;transform:rotate(90deg) scaleX(.32)}
   .hm-srv{width:210px}
   .hm-facts,.hm-start ol{grid-template-columns:1fr}
-  .hm-who dl>div{grid-template-columns:1fr;gap:8px}
   [data-in=left]{transform:translateX(-48px)}[data-in=right]{transform:translateX(48px)}
 }
 @media (max-width:600px){
@@ -205,9 +217,11 @@
   .hm-hero .hm-cta .btn{width:100%;justify-content:center}
   .hm-more{grid-template-columns:1fr;gap:22px}
   .hm-intro{width:62vw}
-  .hm-stage{padding-left:16px;padding-right:16px}
+  .hm-stage>:not(.hm-shot){margin:-56px 0 0 -8px}.flip .hm-stage>:not(.hm-shot){margin-right:-8px}
+  .hm-stage.s3>.hm-shot{height:300px}.hm-stage.s3>.hm-shot img{object-position:38% 50%}
+  .flip .hm-stage.s3>.hm-phone{position:relative;right:auto;width:270px!important;margin:-40px auto 0}
   .hm-duo .ui-sms{margin-right:0}
-  .hm-contacts a{min-width:0;width:100%}.hm-contacts b{font-size:16.5px}
+  .hm-contacts a{width:100%}.hm-contacts b{font-size:16.5px}
 }
 /* Someone who asked for less motion gets the finished page */
 #home.calm *,#home.calm *::before,#home.calm *::after{animation:none!important;transition:none!important}

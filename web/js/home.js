@@ -43,6 +43,7 @@ const Home = {
       ['Vert, jaune, rouge : les frais se lisent d’un coup d’œil.','La caisse, les bordereaux bancaires et le paiement en ligne remplissent le même compte. Chacun voit où il en est avant l’échéance.',`<div class="hm-ui ui-fees"><header><b>Frais de scolarité</b><small>Année en cours</small></header><ul>${fees.map(([t,s,c,w],i)=>`<li class="${c}" style="--n:${i};--w:${w}%"><span>${t}</span><i>${s}</i><u></u></li>`).join('')}</ul></div>`],
       ['Les parents suivent tout depuis leur téléphone.','Notes, absences, devoirs, emploi du temps et paiements, dès que l’école les publie.',`<div class="hm-phone"><div class="hm-screen"><p class="hm-hello">Bonjour,<b>voici la semaine d’Afi</b></p>${[['grade','Nouvelle note','Mathématiques : 14,5'],['task','Devoir pour jeudi','Rédaction, une page'],['cal','Demain à 7 h 30','Français, salle 4'],['money','Paiement reçu','Reçu disponible']].map(([i,t,d],n)=>`<div class="hm-note" style="--n:${n}">${ic(i)}<p><b>${t}</b>${d}</p></div>`).join('')}</div></div>`],
     ];
+    const shots=['enseignant','lecture','bureau','parent'];
     const more=[
       ['Inscriptions en ligne','La famille dépose sa demande, le secrétariat l’étudie, le dossier est créé.'],
       ['Emplois du temps','Par classe et par enseignant, sans deux cours dans la même salle.'],
@@ -91,7 +92,8 @@ const Home = {
     </div></section>
 
     <section class="hm-shows" id="hm-shows"><div class="hm-in">
-      ${shows.map(([t,d,ui],i)=>`<div class="hm-show${i%2?' flip':''}"><div class="hm-say" data-in="${i%2?'right':'left'}"><h2>${t}</h2><p>${d}</p></div><div class="hm-stage s${i}" data-in="${i%2?'left':'right'}" aria-hidden="true">${ui}</div></div>`).join('')}
+      ${shows.map(([t,d,ui],i)=>`<div class="hm-show${i%2?' flip':''}"><div class="hm-say" data-in="${i%2?'right':'left'}"><h2>${t}</h2><p>${d}</p></div><div class="hm-stage s${i}" data-in="${i%2?'left':'right'}" aria-hidden="true"><div class="hm-shot"><img src="img/${shots[i]}.jpg" alt="" loading="lazy"></div>${ui}</div></div>`).join('')}
+      <div class="hm-shot hm-band" data-in="up"><img src="img/lyceens.jpg" alt="Quatre lycéens en uniforme dans la cour de leur école" loading="lazy"></div>
       <dl class="hm-more">${more.map(([t,d],i)=>`<div data-in="up" style="--i:${i}"><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>
     </div></section>
 
@@ -111,13 +113,15 @@ const Home = {
       </ul>
     </div></section>
 
-    <section class="hm-who"><div class="hm-in"><h2 data-in="up">Chacun son espace</h2>
-      <dl>${people.map(([t,d],i)=>`<div data-in="${i%2?'right':'left'}"><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl></div></section>
+    <section class="hm-who"><div class="hm-in">
+      <div class="hm-shot" data-in="left"><img src="img/classe.jpg" alt="Une élève lit debout devant sa classe" loading="lazy"></div>
+      <div><h2 data-in="up">Chacun son espace</h2>
+      <dl>${people.map(([t,d],i)=>`<div data-in="right" style="--i:${i}"><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl></div></div></section>
 
     <section class="hm-start"><div class="hm-in"><h2 data-in="up">Pour commencer</h2>
       <ol>${steps.map(([t,d],i)=>`<li data-in="up" style="--i:${i}"><b>${i+1}</b><h3>${t}</h3><p>${d}</p></li>`).join('')}</ol></div></section>
 
-    <section class="hm-end" id="hm-contact"><div class="hm-in">
+    <section class="hm-end" id="hm-contact"><div class="hm-in"><div>
       <h2 data-in="up">Parlons de votre établissement.</h2>
       <p class="hm-lead" data-in="up">Une démonstration, les modules qui vous conviennent, la mise en place.</p>
       <div class="hm-contacts">
@@ -125,6 +129,7 @@ const Home = {
         <a data-in="right" href="mailto:${MAIL}?subject=${encodeURIComponent('Demande d’information : Nanya Établissement')}">${MAIL_IC}<span><small>Écrivez-nous</small><b>${MAIL}</b></span></a>
       </div>
       <p class="hm-acc" data-in="up">Vous avez déjà un accès ? <a href="#/connexion">Se connecter</a>${this.demo?'':' · Parent : <a href="#/acces-famille">créer mon accès</a>'}</p>
+      </div><div class="hm-shot" data-in="right"><img src="img/diplomes.jpg" alt="Deux diplômés en toge" loading="lazy"></div>
     </div></section>
 
     <footer class="hm-foot"><div class="hm-in"><span>Nanya Établissement${this.demo?' · démonstration, données fictives':''}</span><span>Togo · Burundi</span></div></footer>`;
@@ -142,7 +147,7 @@ const Home = {
 
     const bar=h.querySelector('.hm-bar'), prog=h.querySelector('.hm-prog');
     const journey=h.querySelector('.hm-journey'), track=h.querySelector('.hm-track'), line=h.querySelector('.hm-line'), stops=$$h('.hm-line li'), cards=$$h('.hm-cycle');
-    const floats=$$h('[data-depth]'), photo=h.querySelector('.hm-photo img');
+    const floats=$$h('[data-depth]'), photo=h.querySelector('.hm-photo img'), shots=$$h('.hm-shot');
     const wide=matchMedia('(min-width:901px)');
     let travel=0, busy=false;
 
@@ -153,6 +158,7 @@ const Home = {
       bar.classList.toggle('scrolled',y>8); prog.style.transform=`scaleX(${max>0?Math.min(1,y/max):0})`;
       if(calm) return;
       if(y<innerHeight*1.2){ floats.forEach(f=>f.style.setProperty('--y',y*f.dataset.depth+'px')); photo.style.setProperty('--y',y*.08+'px'); }
+      shots.forEach(s=>{ const r=s.getBoundingClientRect(); if(r.bottom>-100&&r.top<innerHeight+100) s.style.setProperty('--y',(Math.max(-.9,Math.min(.9,(r.top+r.height/2)/innerHeight-.5))*-7).toFixed(2)+'%'); });
       if(travel){ const top=journey.getBoundingClientRect().top-bar.getBoundingClientRect().bottom, p=Math.min(1,Math.max(0,-top/travel)), vw=journey.clientWidth;
         track.style.transform=`translate3d(${-p*travel}px,0,0)`; line.style.setProperty('--p',p);
         stops.forEach((s,i)=>s.classList.toggle('on',p>=i/(stops.length-1)-.02));
