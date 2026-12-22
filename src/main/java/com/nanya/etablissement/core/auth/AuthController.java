@@ -42,7 +42,7 @@ public class AuthController {
                                       boolean administered) {
     }
 
-    /** Set when the account is an administrator: their areas (the places they are attached to are in "establishments"). */
+    /** Set when the account is an administrator: their areas (their one establishment is in "establishments", marked administered). */
     public record AdminScope(Set<com.nanya.etablissement.core.admin.AdminDomain> domains, List<String> domainLabels) {
     }
 
@@ -91,13 +91,15 @@ public class AuthController {
             access.add(new EstablishmentAccess(e.getId(), e.getSlug(), e.getName(), e.getKind().name(), e.getCountry().getCode(),
                     e.getCountry().getCurrencyCode(), new TreeSet<>(installation.visible(e.getModules())), roles, permissions.forRoles(roles), false));
         });
-        // An administrator also reaches the establishments of their scope, with the permissions of their areas.
+        // An administrator also reaches the establishment they are attached to, with the permissions of their areas.
         AdminScope admin = null;
         var grant = account.isSuperAdmin() ? java.util.Optional.<com.nanya.etablissement.core.admin.AdminGrant>empty() : administrators.of(account.getId());
         if (grant.isPresent()) {
             var g = grant.get();
             admin = new AdminScope(new TreeSet<>(g.getDomains()), g.getDomains().stream().sorted().map(d -> d.label()).toList());
-            for (Establishment e : administrators.scope(g)) {
+            var place = administrators.place(g);
+            if (place.isPresent()) {
+                Establishment e = place.get();
                 Set<String> extra = administrators.permissions(g, e.getId());
                 int i = indexOf(access, e.getId());
                 if (i >= 0) {

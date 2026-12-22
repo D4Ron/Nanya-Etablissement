@@ -4,10 +4,10 @@
    Loaded after main.js, like modules.js: it adds roles, screens and actions to the existing ones. */
 'use strict';
 S.pass ??= [];
-S.admins ??= [{id:1,n:'Yawa Kpodar',d:['FINANCE','SUPERVISION'],c:['tokoin'],note:'Direction financière, Tokoin'},
-              {id:2,n:'Edem Lawson',d:['ENROLMENT'],c:['tokoin','agoe'],note:'Scolarité, campus de Lomé'}];
-// An administrator is attached to named schools; a state saved before that rule may still say "all".
-S.admins.forEach(a=>{ if(!a.all) return; if(a.id===1){ a.c=['tokoin']; a.note='Direction financière, Tokoin'; } else a.c=Object.keys(CAMPUS); delete a.all; });
+S.admins ??= [{id:1,n:'Yawa Kpodar',d:['FINANCE','SUPERVISION'],c:'tokoin',note:'Direction financière, Tokoin'},
+              {id:2,n:'Edem Lawson',d:['ENROLMENT'],c:'agoe',note:'Scolarité, Agoè'}];
+// An administrator is attached to one school; a state saved before that rule may still hold a list or "all".
+S.admins.forEach(a=>{ if(typeof a.c==='string') return; if(a.id===1){ a.c='tokoin'; a.note='Direction financière, Tokoin'; } else if(a.id===2){ a.c='agoe'; a.note='Scolarité, Agoè'; } else a.c=a.c?.[0]||'tokoin'; delete a.all; });
 const YAO = who('Yao Kpodar');
 const colourOf = s => ({ok:'Vert',warn:'Jaune',bad:'Rouge'})[standing(s)[0]];
 const dot = k => `<i class="fdot fd-${k}"></i>`;
@@ -60,9 +60,9 @@ const DOMAINS = [['ADMINISTRATION','Administration','Établissement, classes, sa
   ['ACCESS','Badges et entrées','Badges, scanners, contrôle et journal des entrées'],['SUPERVISION','Supervision (lecture seule)','Tout consulter sans rien modifier, et le journal']];
 const domL = k => DOMAINS.find(d=>d[0]===k)[1];
 A.admins = () => `${head('Groupe','Administrateurs',btn('Nommer un administrateur','btn-ink',act('newAdmin'),'plus'))}
-<p class="muted" style="max-width:780px;margin:-4px 0 16px">Un <b>super administrateur</b> n’est rattaché à aucun établissement : il les voit tous, avec tous les droits. Il crée les établissements, active les modules et nomme les administrateurs. Un <b>administrateur</b> est rattaché à un ou plusieurs <b>établissements</b> et n’agit que là, dans ses <b>domaines</b>. Il ne peut ni se donner un rôle, ni donner un rôle plus large que ses droits, ni modifier un autre compte d’administration.</p>
+<p class="muted" style="max-width:780px;margin:-4px 0 16px">Un <b>super administrateur</b> n’est rattaché à aucun établissement : il les voit tous, avec tous les droits. Il crée les établissements, active les modules et nomme les administrateurs. Un <b>administrateur</b> est rattaché à <b>un seul établissement</b> et n’agit que là, dans ses <b>domaines</b>. Il ne peut ni se donner un rôle, ni donner un rôle plus large que ses droits, ni modifier un autre compte d’administration.</p>
 ${panel('Super administrateurs','2',table(['Personne','Contact','Dernière connexion'],[['R. Agbodjan','admin@nanya.tg','vous'],['A. Dogbé','direction@nanya.tg','Directrice générale']].map(([n,m,x],i)=>`<tr><td>${person(n,x,i+3)}</td><td>${m}</td><td>${i?dm(S.now-864e5)+' 17:42':hm(S.now)}</td></tr>`)))}
-${panel('Administrateurs',String(S.admins.length),table(['Personne','Domaines','Établissements',''],S.admins.map(a=>`<tr><td>${person(a.n,a.note,a.id+5)}</td><td><div class="chips">${a.d.map(d=>`<span class="chip">${domL(d)}</span>`).join('')}</div></td><td>${a.c.map(k=>CAMPUS[k].s).join(', ')}</td><td class="right">${btn('Retirer','btn-text',act('rmAdmin',`data-id="${a.id}"`))}</td></tr>`),'Aucun administrateur.'))}
+${panel('Administrateurs',String(S.admins.length),table(['Personne','Domaines','Établissement',''],S.admins.map(a=>`<tr><td>${person(a.n,a.note,a.id+5)}</td><td><div class="chips">${a.d.map(d=>`<span class="chip">${domL(d)}</span>`).join('')}</div></td><td>${CAMPUS[a.c].s}</td><td class="right">${btn('Retirer','btn-text',act('rmAdmin',`data-id="${a.id}"`))}</td></tr>`),'Aucun administrateur.'))}
 ${panel('Domaines d’un administrateur','',`<dl class="dl" style="grid-template-columns:repeat(3,1fr)">${DOMAINS.map(([,l,d])=>`<div><dt>${l}</dt><dd style="font-size:14px">${d}</dd></div>`).join('')}</dl>`)}`;
 
 /* ---------------- views: fee colours ---------------- */
@@ -140,7 +140,7 @@ Object.assign(ACT,{
   remindCol(){ const L=studs().filter(s=>standing(s)[0]!=='ok'); sms(`${L.length} familles en jaune ou en rouge`,'NANYA : une échéance de scolarité arrive ou est dépassée. Merci de régler pour rester au vert.'); log('Rappels envoyés',`${L.length} familles en jaune ou en rouge`,['admin','super','accountant'],'couleurs',ROLES[role].label); refresh(); toast(`${L.length} SMS de rappel envoyés`); },
   newAdmin(){ form('admin','Nommer un administrateur',fld('Nom complet','<input name="n" required>')+fld('E-mail','<input name="m" type="email" required placeholder="prenom.nom@nanya.tg">')
     +`<div class="field"><label>Domaines</label><div class="chk-grid">${DOMAINS.map(([k,l,d])=>`<label><input type="checkbox" name="d_${k}"> <span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div></div>`
-    +`<div class="field"><label>Établissements de rattachement</label><div class="chk-grid">${Object.entries(CAMPUS).map(([k,c])=>`<label><input type="checkbox" name="c_${k}"> <span><b>${c.n}</b><small>${c.v}</small></span></label>`).join('')}</div></div>`
+    +fld('Établissement de rattachement (un seul)',`<select name="c" required><option value="">Choisir...</option>${Object.entries(CAMPUS).map(([k,c])=>`<option value="${k}">${c.n} — ${c.v}</option>`).join('')}</select>`)
     +fld('Note (fonction)','<input name="note" placeholder="Ex. : scolarité du campus de Kara">'),'Nommer'); },
   rmAdmin(e){ const a=S.admins.find(x=>x.id===+e.id); if(!confirm(`Retirer ${a.n} des administrateurs ?`)) return; S.admins=S.admins.filter(x=>x!==a); log('Administrateur retiré',a.n,['super'],'admins','Super administrateur'); save(); refresh(); toast('Administrateur retiré'); },
   repXls(){ const k=ui.rk, rows=reportRows(k,LEVELS[ui.rcy]?ui.rcy:'Collège'); csv(`rapport-fin-annee-${k}.csv`,['Niveau','Inscrits G','F','T','Absents G','F','T','Abandons G','F','T','Composé G','F','T','Admis G','F','T'],rows.map(r=>[r.lv,...r.ins,...r.abs,...r.ab,...r.cp,...r.ad])); toast('Dans l’application, le fichier Excel reprend le modèle de l’inspection, formules comprises'); },
@@ -150,9 +150,9 @@ Object.assign(ACT,{
 });
 Object.assign(FORM,{
   scan(d){ const c=String(d.code||'').trim().toUpperCase(); const s=STU.find(x=>badgeOf(x)===c||x.m===c); if(!s) return toast('Carte inconnue : vérifiez le code'); if(campusOf(s)!=='tokoin') return toast('Cette carte est d’un autre établissement'); scan(s.id); refresh(); },
-  admin(d){ const dm_=DOMAINS.map(x=>x[0]).filter(k=>d['d_'+k]), cs=Object.keys(CAMPUS).filter(k=>d['c_'+k]);
-    if(!dm_.length) return err('Choisissez au moins un domaine.'); if(!cs.length) return err('Choisissez au moins un établissement.');
-    S.admins.push({id:uid(),n:d.n.trim(),d:dm_,c:cs,note:d.note||''}); log('Administrateur nommé',`${d.n} · ${dm_.map(domL).join(', ')}`,['super'],'admins','Super administrateur'); save(); closeAll(); refresh(); toast('Administrateur nommé : mot de passe provisoire envoyé'); },
+  admin(d){ const dm_=DOMAINS.map(x=>x[0]).filter(k=>d['d_'+k]);
+    if(!dm_.length) return err('Choisissez au moins un domaine.'); if(!CAMPUS[d.c]) return err('Choisissez l’établissement de cet administrateur.');
+    S.admins.push({id:uid(),n:d.n.trim(),d:dm_,c:d.c,note:d.note||''}); log('Administrateur nommé',`${d.n} · ${dm_.map(domL).join(', ')}`,['super'],'admins','Super administrateur'); save(); closeAll(); refresh(); toast('Administrateur nommé : mot de passe provisoire envoyé'); },
 });
 
 /* ---------------- screens per role ---------------- */
@@ -172,7 +172,7 @@ TOURS.splice(TOURS.length-1,0,
   {r:'parent',go:'accueil',pre:()=>{ kidI=0; ui.via='gate'; },at:'.fee-b',t:'Une personne, deux rôles',d:'L’agent d’accueil est aussi parent : il passe de son espace Accueil à son espace Parent, où il voit la couleur des frais de ses enfants.'}]},
  {t:'Administrateurs et vue du groupe',d:'Le super administrateur voit tout le groupe ; un administrateur, son établissement.',s:[
   {r:'super',go:'groupe',at:'.panel table',t:'Le super administrateur voit tout',d:'Il n’est rattaché à aucun établissement : il les a tous côte à côte, chacun dans sa monnaie, et ouvre celui qu’il veut.'},
-  {r:'super',go:'admins',at:'.panel table',t:'Il nomme les administrateurs',d:'Yawa Kpodar gère les finances de Tokoin ; Edem Lawson, la scolarité des deux campus de Lomé.'},
+  {r:'super',go:'admins',at:'.panel table',t:'Il nomme les administrateurs',d:'Yawa Kpodar gère les finances de Tokoin ; Edem Lawson, la scolarité d’Agoè. Un seul établissement chacun.'},
   {r:'fadmin',go:'fin',at:'.panel table',t:'L’administratrice reste dans son établissement',d:'Rattachée à Tokoin, elle n’a ni la vue du groupe, ni le choix d’un autre établissement.'},
   {r:'fadmin',go:'couleurs',at:'.strip',t:'Ses domaines, rien de plus',d:'Finances et consultation : elle ne peut ni inscrire un élève, ni se donner un autre rôle.'},
   {r:'admin',go:'rapport',at:'.rep',t:'Le rapport de fin d’année',d:'Pour l’inspection : effectifs, absents, abandons, admis et pourcentages, garçons et filles, puis la fourchette des notes. Il se télécharge en Excel.'}]},

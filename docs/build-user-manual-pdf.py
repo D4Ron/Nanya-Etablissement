@@ -87,7 +87,7 @@ story.append(P("Qui voit quoi", "h3"))
 story.append(table([
     ["Rôle", "Espace et menus principaux", "Chapitres"],
     ["Super administrateur", "Tous les établissements, leurs modules, les administrateurs, tous les menus", "2, puis tous"],
-    ["Administrateur", "Ses domaines (finances, scolarité...) dans les établissements où il est rattaché, et leur vue côte à côte", "2.3, 2.4, puis ses domaines"],
+    ["Administrateur", "Ses domaines (finances, scolarité...) dans le seul établissement où il est rattaché", "2.3, puis ses domaines"],
     ["Direction", "Tout l'établissement, dont réglages, comptes, frais, échéances, badges, journal", "3 à 8, 11"],
     ["Service académique, chef de département", "Pédagogie, structure, élèves, université (jurys)", "4, 5, 6"],
     ["Secrétariat, affaires estudiantines", "Élèves, admissions, import, présences, factures, badges", "4, 5, 11"],
@@ -140,10 +140,9 @@ story += bullets([
     "<b>Super administrateur</b> : tous les droits dans tous les établissements, sans rattachement. Lui seul crée les établissements, "
     "active les modules, nomme ou retire les administrateurs et les autres super administrateurs. À réserver à une "
     "ou deux personnes ; il en reste toujours au moins un, et personne ne peut se retirer ses propres droits.",
-    "<b>Administrateur</b> : une personne <b>rattachée à un ou plusieurs établissements</b>, choisis un par un, et "
-    "chargée de certains <b>domaines</b> (par exemple les finances d'une école, ou la scolarité de deux écoles), sans "
-    "rôle dans ces établissements. Il ne voit pas les autres. Pour un nouvel établissement, ajoutez-le à son "
-    "périmètre (bouton Modifier).",
+    "<b>Administrateur</b> : une personne <b>rattachée à un seul établissement</b> et chargée de certains "
+    "<b>domaines</b> (par exemple ses finances, ou sa scolarité), sans rôle dans cet établissement. Il ne voit pas "
+    "les autres. Pour le changer d'établissement : bouton Modifier.",
 ])
 story.append(table([
     ["Domaine", "Ce que l'administrateur peut faire"],
@@ -162,10 +161,9 @@ story.append(callout(
     "Chaque nomination, modification ou retrait est inscrit au journal."))
 story.append(P("2.4 Vue du groupe", "h3"))
 story.append(P(
-    "<b>Vue du groupe</b> : tous les établissements côte à côte pour un super administrateur, seulement les siens "
-    "pour un administrateur (menu Pilotage) : "
+    "<b>Vue du groupe</b> (super administrateurs seulement) : tous les établissements côte à côte, "
     "élèves actifs, classes, personnel, absents du jour, admissions à traiter, encaissé du jour, reste à encaisser "
-    "et élèves en retard de paiement (si l'on voit les finances). <b>Ouvrir</b> passe dans l'établissement."))
+    "et élèves en retard de paiement. <b>Ouvrir</b> passe dans l'établissement."))
 
 # 3 -------------------------------------------------------------------------------------
 story += section("3. Direction : préparer la rentrée")
@@ -305,7 +303,7 @@ story.append(P(
     "entière, celui que la délibération a admis. Absents = inscrits − abandons − ont composé. Un élève sans sexe "
     "renseigné n'est pas compté : l'écran le signale. Les cases vertes du classeur peuvent être corrigées à la "
     "main, les totaux et pourcentages suivent. Un super administrateur peut sortir le rapport de tous les "
-    "établissements du groupe, une ligne chacun ; un administrateur, celui des établissements qu'il administre."))
+    "établissements du groupe, une ligne chacun ; un administrateur, celui de son établissement."))
 story.append(P("6.4 Délibérations de fin d'année", "h3"))
 story.append(P(
     "Pédagogie, <b>Délibérations</b> : la moyenne annuelle et une décision proposée (admis, redouble...) "

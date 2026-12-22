@@ -34,7 +34,6 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,8 +44,8 @@ import java.util.UUID;
 
 /**
  * The super administrators' screen: who administers the group. A super administrator has every
- * establishment and every permission without being attached to any; an administrator is attached to the
- * establishments named here, for the areas chosen here.
+ * establishment and every permission without being attached to any; an administrator is attached to
+ * exactly one establishment, for the areas chosen here.
  * Only a super administrator reaches these endpoints.
  */
 @Tag(name = "Administrateurs")
@@ -76,17 +75,17 @@ public class AdminController {
     }
 
     public record AdminDto(UUID accountId, String name, String email, String phone, Instant lastLoginAt,
-                           Set<AdminDomain> domains, List<String> domainLabels, List<Place> establishments, String note) {
+                           Set<AdminDomain> domains, List<String> domainLabels, Place establishment, String note) {
     }
 
     public record Overview(List<DomainDto> domains, List<Place> establishments, List<SuperAdminDto> superAdmins, List<AdminDto> admins) {
     }
 
-    public record Scope(Set<AdminDomain> domains, Set<UUID> establishmentIds, String note) {
+    public record Scope(Set<AdminDomain> domains, UUID establishmentId, String note) {
     }
 
     public record CreateAdmin(@NotBlank String name, @Email String email, String phone, Set<AdminDomain> domains,
-                              Set<UUID> establishmentIds, String note) {
+                              UUID establishmentId, String note) {
     }
 
     public record CreateSuperAdmin(@NotBlank String name, @Email String email, String phone) {
@@ -120,9 +119,9 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Created create(@Valid @RequestBody CreateAdmin request) {
-        Scope scope = new Scope(request.domains(), request.establishmentIds(), request.note());
-        Set<Establishment> places = check(scope);
-        Found found = findOrCreate(request.name(), request.email(), request.phone(), places);
+        Scope scope = new Scope(request.domains(), request.establishmentId(), request.note());
+        Establishment place = check(scope);
+        Found found = findOrCreate(request.name(), request.email(), request.phone(), place);
         Account account = found.account();
         if (account.isSuperAdmin()) {
             throw new BadRequestException("Cette personne est déjà super administrateur : elle a déjà tous les droits.");
@@ -132,13 +131,13 @@ public class AdminController {
         }
         AdminGrant grant = new AdminGrant(account);
         grant.setGrantedBy(AuthenticatedAccount.require().id());
-        apply(grant, scope, places);
+        apply(grant, scope, place);
         grants.save(grant);
         audit.record(null, "created", "AdminGrant", account.getId().toString(), describe(grant));
         return new Created(account.getId(), account.getName(), found.created(), found.temporaryPassword());
     }
 
-    @Operation(summary = "Changer les domaines ou les établissements d'un administrateur")
+    @Operation(summary = "Changer les domaines ou l'établissement d'un administrateur")
     @PutMapping("/{accountId}")
     @Transactional
     public AdminDto update(@PathVariable UUID accountId, @RequestBody Scope scope) {
@@ -164,7 +163,7 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Created promote(@Valid @RequestBody CreateSuperAdmin request) {
-        Found found = findOrCreate(request.name(), request.email(), request.phone(), Set.of());
+        Found found = findOrCreate(request.name(), request.email(), request.phone(), null);
         Account account = found.account();
         if (account.isSuperAdmin()) {
             throw new BadRequestException("Cette personne est déjà super administrateur.");
@@ -213,34 +212,29 @@ public class AdminController {
 
     // -----------------------------------------------------------------------------------
 
-    private Set<Establishment> check(Scope scope) {
+    private Establishment check(Scope scope) {
         if (scope.domains() == null || scope.domains().isEmpty()) {
             throw new BadRequestException("Choisissez au moins un domaine.");
         }
-        Set<Establishment> places = new HashSet<>();
-        if (scope.establishmentIds() == null || scope.establishmentIds().isEmpty()) {
-            throw new BadRequestException("Un administrateur est rattaché à au moins un établissement : choisissez-le.");
+        if (scope.establishmentId() == null) {
+            throw new BadRequestException("Un administrateur est rattaché à un établissement : choisissez-le.");
         }
-        for (UUID id : scope.establishmentIds()) {
-            places.add(establishments.findById(id).orElseThrow(() -> new BadRequestException("Établissement inconnu.")));
-        }
-        return places;
+        return establishments.findById(scope.establishmentId()).orElseThrow(() -> new BadRequestException("Établissement inconnu."));
     }
 
-    private void apply(AdminGrant grant, Scope scope, Set<Establishment> places) {
+    private void apply(AdminGrant grant, Scope scope, Establishment place) {
         grant.setDomains(EnumSet.copyOf(scope.domains()));
-        grant.getEstablishments().clear();
-        grant.getEstablishments().addAll(places);
+        grant.setEstablishment(place);
         grant.setNote(scope.note() == null || scope.note().isBlank() ? null : scope.note().trim());
     }
 
     private record Found(Account account, boolean created, String temporaryPassword) {
     }
 
-    private Found findOrCreate(String name, String rawEmail, String rawPhone, Set<Establishment> places) {
+    private Found findOrCreate(String name, String rawEmail, String rawPhone, Establishment place) {
         String email = rawEmail == null || rawEmail.isBlank() ? null : rawEmail.trim().toLowerCase();
-        // A local number is read with the country of the first establishment chosen (or of the group's first one).
-        String prefix = places.stream().findFirst().or(() -> establishments.findAll().stream().findFirst())
+        // A local number is read with the country of the establishment chosen (or of the group's first one).
+        String prefix = Optional.ofNullable(place).or(() -> establishments.findAll().stream().findFirst())
                 .map(e -> e.getCountry().getPhonePrefix()).orElse(null);
         String phone = Phone.normalize(rawPhone, prefix);
         if (email == null && phone == null) {
@@ -263,16 +257,15 @@ public class AdminController {
 
     private AdminDto dto(AdminGrant g) {
         Account a = g.getAccount();
-        List<Place> places = g.getEstablishments().stream().sorted(Comparator.comparing(Establishment::getName)).map(Place::of).toList();
         return new AdminDto(a.getId(), a.getName(), a.getEmail(), a.getPhone(), a.getLastLoginAt(), new TreeSet<>(g.getDomains()),
-                g.getDomains().stream().sorted().map(AdminDomain::label).toList(), places, g.getNote());
+                g.getDomains().stream().sorted().map(AdminDomain::label).toList(), Place.of(g.getEstablishment()), g.getNote());
     }
 
     private static Map<String, Object> describe(AdminGrant g) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("account", g.getAccount().getName());
         m.put("domains", new TreeSet<>(g.getDomains()));
-        m.put("establishments", new TreeSet<>(g.getEstablishments().stream().map(Establishment::getSlug).toList()));
+        m.put("establishment", g.getEstablishment().getSlug());
         return m;
     }
 }

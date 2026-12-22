@@ -76,7 +76,7 @@ public class EstablishmentController {
         for (Membership m : memberships.findByAccountIdAndActiveTrue(caller.id())) {
             mine.putIfAbsent(m.getEstablishment().getId(), dto(m.getEstablishment()));
         }
-        administrators.of(caller.id()).ifPresent(g -> administrators.scope(g).forEach(e -> mine.putIfAbsent(e.getId(), dto(e))));
+        administrators.of(caller.id()).ifPresent(g -> administrators.place(g).ifPresent(e -> mine.putIfAbsent(e.getId(), dto(e))));
         return List.copyOf(mine.values());
     }
 

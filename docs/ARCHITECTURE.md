@@ -108,16 +108,16 @@ Above the establishment roles there are two administration levels (`core/admin`)
   removes administrators and other super administrators. There is always at least one, and
   nobody removes their own rights. The first one is created at start-up from
   `NANYA_ADMIN_EMAIL` and `NANYA_ADMIN_PASSWORD` (`AdminBootstrap`).
-- **Administrator** (`AdminGrant`): attached to one or more named establishments (never
-  "all": V11 turned that into the list of existing ones), with areas (`AdminDomain`: administration, enrolment, academics, finance,
+- **Administrator** (`AdminGrant`): attached to exactly one establishment
+  (`establishment_id`, V12), with areas (`AdminDomain`: administration, enrolment, academics, finance,
   access, read-only supervision), each a set of permissions. `TenantFilter` adds those
-  permissions in those establishments, without any membership. An administrator
+  permissions in that establishment, without any membership. An administrator
   cannot give themselves a role, cannot give a role whose permissions they do not hold, and
   nobody but a super administrator changes the roles or password of an administration
   account. Changes go to the audit log.
 
-`GET /api/group/overview` puts the establishments a super administrator or administrator
-reaches side by side (dashboard figures, pupils late with fees).
+`GET /api/group/overview` (super administrators only) puts every establishment
+side by side (dashboard figures, pupils late with fees).
 
 ## Needs gathered in the field
 

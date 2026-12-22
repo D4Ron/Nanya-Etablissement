@@ -7,7 +7,7 @@ import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Super administrators (everything, everywhere) and administrators (chosen areas in chosen establishments). */
+/** Super administrators (everything, everywhere) and administrators (chosen areas in exactly one establishment). */
 class AdministratorsTest extends ApiTest {
 
     private static String id(String json) {
@@ -23,19 +23,20 @@ class AdministratorsTest extends ApiTest {
     }
 
     @Test
-    void anAdministratorWorksOnlyInTheirAreasButInEveryEstablishmentOfTheirScope() throws Exception {
+    void anAdministratorWorksOnlyInTheirAreasAndTheirOneEstablishment() throws Exception {
         String finance = login("admin.finances@nanya.test");
         get("/api/me", finance, null).andExpect(jsonPath("$.superAdmin").value(false))
                 .andExpect(jsonPath("$.admin.domains", containsInAnyOrder("FINANCE", "SUPERVISION")))
-                .andExpect(jsonPath("$.establishments[*].slug", containsInAnyOrder("tokoin", "bujumbura")))
+                .andExpect(jsonPath("$.establishments[*].slug", contains("tokoin")))
                 .andExpect(jsonPath("$.establishments[0].administered").value(true))
                 .andExpect(jsonPath("$.establishments[0].permissions", hasItems("fees.manage", "payments.record", "students.view", "audit.view")))
                 .andExpect(jsonPath("$.establishments[0].permissions", not(hasItem("students.manage"))))
                 .andExpect(jsonPath("$.establishments[0].permissions", not(hasItem("members.manage"))));
 
-        // Finance in both establishments, without any role in them.
+        // Finance in their establishment, without any role in it; the other one is closed to them.
         get("/api/finance/standing", finance, "tokoin").andExpect(status().isOk());
-        get("/api/finance/standing", finance, "bujumbura").andExpect(status().isOk());
+        get("/api/finance/standing", finance, "bujumbura").andExpect(status().isForbidden());
+        get("/api/establishments", finance, null).andExpect(jsonPath("$[*].slug", contains("tokoin")));
         // Supervision: everything visible, nothing else changeable.
         get("/api/members", finance, "tokoin").andExpect(status().isOk());
         get("/api/audit", finance, "tokoin").andExpect(status().isOk());
@@ -47,8 +48,11 @@ class AdministratorsTest extends ApiTest {
         send(post("/api/establishments"), "{\"name\":\"X\",\"slug\":\"x-test\",\"kind\":\"SCHOOL\",\"countryCode\":\"TG\"}", finance, null)
                 .andExpect(status().isForbidden());
 
-        // The group view covers their scope, with late payers since they see fees.
-        get("/api/group/overview", finance, null).andExpect(jsonPath("$", hasSize(2)))
+        // The group view and the group report are for super administrators only.
+        get("/api/group/overview", finance, null).andExpect(status().isForbidden());
+        get("/api/academics/end-of-year-report?group=true", finance, "tokoin").andExpect(status().isForbidden());
+        get("/api/academics/end-of-year-report", finance, "tokoin").andExpect(status().isOk());
+        get("/api/group/overview", login("admin@nanya.test"), null).andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(2))))
                 .andExpect(jsonPath("$[?(@.slug == 'tokoin')].latePupils", contains(greaterThanOrEqualTo(1))));
         get("/api/group/overview", login("direction@nanya.test"), null).andExpect(status().isForbidden());
     }
@@ -63,7 +67,7 @@ class AdministratorsTest extends ApiTest {
 
         var created = send(post("/api/admins"), """
                 {"name":"Sena Agbo","email":"s.agbo@nanya.test","domains":["ENROLMENT","ADMINISTRATION"],
-                 "establishmentIds":["%s"],"note":"Scolarité Tokoin"}""".formatted(tokoin), root, null)
+                 "establishmentId":"%s","note":"Scolarité Tokoin"}""".formatted(tokoin), root, null)
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.accountCreated").value(true));
         String accountId = read(created, "$.accountId");
         String sena = firstSignIn("s.agbo@nanya.test", read(created, "$.temporaryPassword"));
@@ -82,16 +86,17 @@ class AdministratorsTest extends ApiTest {
         send(post("/api/members"), "{\"name\":\"Yawa Kpodar\",\"email\":\"admin.finances@nanya.test\",\"roles\":[\"SECRETARY\"]}", login("direction@nanya.test"), "tokoin")
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.message", containsString("administration")));
 
-        // An administrator is always attached to named establishments: "all of them" is not a choice.
-        send(put("/api/admins/" + accountId), "{\"domains\":[\"ENROLMENT\"],\"allEstablishments\":true}", root, null)
+        // An administrator is always attached to one establishment: neither none nor several.
+        send(put("/api/admins/" + accountId), "{\"domains\":[\"ENROLMENT\"]}", root, null)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("rattaché")));
 
-        // Attaching them to another one takes effect at the next request.
+        // Moving them to another one takes effect at the next request, and closes the first.
         String bujumbura = id(read(overview, "$.establishments[?(@.slug == 'bujumbura')].id"));
-        send(put("/api/admins/" + accountId), "{\"domains\":[\"ENROLMENT\"],\"establishmentIds\":[\"%s\",\"%s\"]}".formatted(tokoin, bujumbura), root, null)
-                .andExpect(jsonPath("$.establishments", hasSize(2))).andExpect(jsonPath("$.domainLabels", contains("Scolarité")));
+        send(put("/api/admins/" + accountId), "{\"domains\":[\"ENROLMENT\"],\"establishmentId\":\"%s\"}".formatted(bujumbura), root, null)
+                .andExpect(jsonPath("$.establishment.slug").value("bujumbura")).andExpect(jsonPath("$.domainLabels", contains("Scolarité")));
         get("/api/school/students", sena, "bujumbura").andExpect(status().isOk());
-        get("/api/members", sena, "tokoin").andExpect(status().isForbidden());
+        get("/api/school/students", sena, "tokoin").andExpect(status().isForbidden());
+        get("/api/members", sena, "bujumbura").andExpect(status().isForbidden());
 
         // A super administrator resets an administrator's password; an establishment's director cannot.
         send(post("/api/admins/" + accountId + "/reset-password"), "{}", root, null).andExpect(jsonPath("$.temporaryPassword", hasLength(10)));

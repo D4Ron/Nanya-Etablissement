@@ -50,7 +50,6 @@ const App = {
   get atGroup(){ return !!this.me?.superAdmin&&!this.E; },
   /** Opens an establishment ('' = back to all of them, super administrators only). */
   open(slug){ API.est=slug||null; this.E=this.list.find(e=>e.slug===slug)||null; closeAll(); history.replaceState(null,'',location.pathname); return this.enter(); },
-  get groupAdmin(){ return !!this.me?.superAdmin||!!this.me?.admin; },
   home(){ return this.atGroup?'groupe':this.space==='office'?(this.can('dashboard.view')?'accueil':this.can('students.view')?'eleves':this.can('billing.view')?'caisse':this.has('ACCESS')&&this.can('access.scan')?'controle':'compte'):this.space==='teacher'?'jour':'f-accueil'; },
   spaces(){ const r=this.E?.roles||[], s=[];
     if(this.me.superAdmin||this.E.administered||r.some(x=>OFFICE.includes(x))) s.push('office');
@@ -66,7 +65,7 @@ const App = {
     if(this.space==='teacher') return [['Mon travail',[['jour','Ma journée','home'],['classes','Mes classes','users'],['edt','Emploi du temps','cal'],['annonces','Annonces','msg']]],['Compte',[['compte','Mon compte','shield']]]];
     if(this.atGroup) return [['Groupe',[['groupe','Vue du groupe','layers'],['etablissements','Établissements et modules','build'],['administrateurs','Administrateurs','shield']]],['Compte',[['compte','Mon compte','shield']]]];
     return [
-      ['Pilotage',[c('dashboard.view')&&['accueil','Vue d’ensemble','home'],this.groupAdmin&&['groupe','Vue du groupe','layers'],this.me.superAdmin&&['etablissements','Établissements et modules','build'],this.me.superAdmin&&['administrateurs','Administrateurs','shield']]],
+      ['Pilotage',[c('dashboard.view')&&['accueil','Vue d’ensemble','home'],this.me.superAdmin&&['groupe','Vue du groupe','layers'],this.me.superAdmin&&['etablissements','Établissements et modules','build'],this.me.superAdmin&&['administrateurs','Administrateurs','shield']]],
       ['Scolarité',[c('students.view')&&['eleves','Élèves','users'],c('admissions.manage')&&['admissions','Admissions','inbox'],c('students.manage')&&['import','Importer des élèves','up']]],
       ['Pédagogie',m('ACADEMICS')?[(c('curriculum.manage')||c('structure.view'))&&['programmes','Matières et programmes','book'],c('structure.view')&&['edt','Emplois du temps','cal'],(c('attendance.view')||c('attendance.record'))&&['presences','Présences','roll'],(c('grades.view')||c('grades.enter'))&&['notes','Notes','grade'],c('grades.view')&&['resultats','Résultats et bulletins','chart'],c('results.deliberate')&&['deliberations','Délibérations','check'],c('teachers.presence')&&['heures','Présence des enseignants','task'],m('PRESCHOOL')&&c('attendance.record')&&['competences','Préscolaire','star']]:[]],
       ['Université',m('UNIVERSITY')?[['universite','Facultés, filières, UE','grad'],c('university.jury')&&['jurys','Jurys de semestre','check']]:[]],

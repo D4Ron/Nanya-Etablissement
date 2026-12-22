@@ -11,8 +11,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -20,12 +19,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * An account made administrator: attached to named establishments, for chosen areas. Never the whole
+ * An account made administrator: attached to exactly one establishment, for chosen areas. Never the whole
  * group: that is the super administrator, who is attached to none.
  */
 @Getter
@@ -45,10 +43,9 @@ public class AdminGrant extends BaseEntity {
     @Column(name = "domain")
     private Set<AdminDomain> domains = EnumSet.noneOf(AdminDomain.class);
 
-    @ManyToMany(fetch = FetchType.EAGER)
-    @JoinTable(name = "admin_grant_establishments", joinColumns = @JoinColumn(name = "grant_id"),
-            inverseJoinColumns = @JoinColumn(name = "establishment_id"))
-    private Set<Establishment> establishments = new HashSet<>();
+    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @JoinColumn(name = "establishment_id", nullable = false)
+    private Establishment establishment;
 
     private String note;
 
@@ -59,6 +56,6 @@ public class AdminGrant extends BaseEntity {
     }
 
     public boolean covers(UUID establishmentId) {
-        return establishments.stream().anyMatch(e -> e.getId().equals(establishmentId));
+        return establishment.getId().equals(establishmentId);
     }
 }

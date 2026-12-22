@@ -6,8 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -40,7 +38,7 @@ public class Administrators {
         return grants.existsByAccountId(accountId);
     }
 
-    /** The permissions an administrator has in this establishment; empty when it is outside their scope. */
+    /** The permissions an administrator has in this establishment; empty when they are not attached to it. */
     public Set<String> permissions(AdminGrant grant, UUID establishmentId) {
         if (grant == null || !grant.covers(establishmentId)) {
             return Set.of();
@@ -56,9 +54,8 @@ public class Administrators {
         return out;
     }
 
-    /** Active establishments in the administrator's scope, by name. */
-    @Transactional(readOnly = true)
-    public List<Establishment> scope(AdminGrant grant) {
-        return grant.getEstablishments().stream().filter(Establishment::isActive).sorted(Comparator.comparing(Establishment::getName)).toList();
+    /** The administrator's establishment, unless it has been closed. */
+    public Optional<Establishment> place(AdminGrant grant) {
+        return Optional.of(grant.getEstablishment()).filter(Establishment::isActive);
     }
 }
